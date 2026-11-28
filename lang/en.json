@@ -13,7 +13,7 @@
       },
       "Overrides": {
         "Name": "Priority by name",
-        "Hint": "Pick the module that plays for specific items, effects or conditions, overriding Priority for them.",
+        "Hint": "Pick the module that plays for each animation both modules have, or for any other item, effect or condition, overriding Priority for them.",
         "Label": "Edit list"
       },
       "MatchMode": {
@@ -29,13 +29,37 @@
     },
     "Overrides": {
       "Title": "Priority by name",
-      "Intro": "Each entry picks the module that plays for one item, effect or condition, instead of {global} (set under Priority). Enter its name (\"Witch Bolt\") or its identifier (\"witch-bolt\"); case, spaces and hyphens don't matter. For effects and conditions, the effect's name, its status (\"poisoned\") or the item it comes from all match.",
+      "Intro": "Choose which module plays for single animations instead of {global} (set under Priority).",
       "Match": "Name or identifier",
       "Placeholder": "Name or identifier",
       "Priority": "Module",
       "Remove": "Remove",
       "Add": "Add entry",
-      "Empty": "No entries yet."
+      "Empty": "No entries yet.",
+      "Duplicates": {
+        "Legend": "Animations both modules have ({count})",
+        "Hint": "Every Boss Loot FX automatic animation (spells and features by identifier, weapons by base item, conditions by status) for which your Automated Animations Global Menu has an entry with the same name. Animation Editor animations on single items aren't listed; add them below.",
+        "Filter": "Filter by name, type or Automated Animations entry",
+        "Default": "Default ({global})",
+        "AA": "Automated Animations: {label}",
+        "Changed": "{count} changed",
+        "Reset": "All to default",
+        "NoMatch": "Nothing matches the filter.",
+        "None": "No animations found that both modules have. Boss Loot FX's list couldn't be read, or your Automated Animations Global Menu has no entries with the same names."
+      },
+      "Free": {
+        "Legend": "Other names",
+        "Hint": "For anything the list above doesn't cover: enter a name (\"Witch Bolt\") or an identifier (\"witch-bolt\"); case, spaces and hyphens don't matter. For effects and conditions, the effect's name, its status (\"poisoned\") or the item it comes from all match. These entries win over the list above."
+      },
+      "Category": {
+        "spell": "Spell",
+        "weapon": "Weapon",
+        "feat": "Feature",
+        "consumable": "Consumable",
+        "equipment": "Equipment",
+        "custom": "Boss Loot FX item",
+        "condition": "Condition"
+      }
     }
   }
 }

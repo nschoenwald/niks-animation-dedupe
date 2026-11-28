@@ -14,6 +14,7 @@
  */
 
 import OverridesConfig from './apps/overrides-config.js';
+import { normalizeName } from './names.js';
 
 const ID = 'niks-animation-dedupe';
 const BLFX = 'boss-loot-assets-premium';
@@ -28,7 +29,7 @@ const BLFX_CONDITIONS = new Set([
   'restrained', 'paralyzed', 'petrified', 'poisoned', 'silenced', 'stunned', 'unconscious',
 ]);
 
-let blfx = null; // { BlfxMacroExecutor, TRIGGER_MAP, helpers }
+let blfx = null; // { BlfxMacroExecutor, TRIGGER_MAP, helpers, animationMap }
 
 const log = (...args) => {
   if (game.settings.get(ID, 'debug')) console.log(`${ID} |`, ...args);
@@ -98,7 +99,7 @@ Hooks.once('ready', async () => {
   Hooks.on('AutomatedAnimations-WorkflowStart', onWorkflowStart);
   wrapBlfx(blfx.BlfxMacroExecutor);
   fixLineLength(blfx.helpers);
-  game.modules.get(ID).api = { blfxWillAnimate, blfxWillAnimateEffect, aaWillAnimate, aaWillAnimateEffect, priorityFor };
+  game.modules.get(ID).api = { blfxWillAnimate, blfxWillAnimateEffect, aaWillAnimate, aaWillAnimateEffect, priorityFor, listDuplicates };
   console.log(`${ID} | Ready.`);
 });
 
@@ -113,12 +114,12 @@ function overrides() {
   return Array.isArray(list) ? list.filter(o => o?.match && (o.priority === 'blfx' || o.priority === 'aa')) : [];
 }
 
-// "Witch Bolt", "witch bolt" and "witch-bolt" all compare equal; non-Latin letters are kept.
-export const normalizeName = s => String(s ?? '').trim().toLowerCase().replace(/[\s_-]+/g, '-');
 
 function nameKeys(doc) {
   if (!doc) return [];
-  return [doc.name, doc.system?.identifier, ...(doc.statuses ?? [])].filter(Boolean).map(normalizeName);
+  // Weapons: BLFX animates them by base item (e.g. "longsword"), which the duplicate list uses as the key.
+  return [doc.name, doc.system?.identifier, doc.system?.type?.baseItem, ...(doc.statuses ?? [])]
+    .filter(v => typeof v === 'string' && v).map(normalizeName);
 }
 
 /**
@@ -167,9 +168,10 @@ async function loadBlfx() {
     if (typeof executor.BlfxMacroExecutor?.getAutoRecognitionAnimation !== 'function' || !constants.TRIGGER_MAP) {
       throw new Error('BLFX internals have changed (BlfxMacroExecutor / TRIGGER_MAP not found)');
     }
-    // Only needed for fixLineLength; a failure here mustn't turn off the dedupe.
+    // Only needed for fixLineLength and the duplicate list; a failure here mustn't turn off the dedupe.
     const helpers = await import(new URL('../helperFunctions.js', url).href).then(m => m.helperData, () => null);
-    return { BlfxMacroExecutor: executor.BlfxMacroExecutor, TRIGGER_MAP: constants.TRIGGER_MAP, helpers };
+    const animationMap = await import(new URL('../animationMap.js', url).href).then(m => m.ANIMATION_MAP, () => null);
+    return { BlfxMacroExecutor: executor.BlfxMacroExecutor, TRIGGER_MAP: constants.TRIGGER_MAP, helpers, animationMap };
   } catch (err) {
     console.warn(`${ID} | Could not read BLFX's animation logic; doing nothing, so Automated Animations is unaffected.`, err);
     return null;
@@ -360,6 +362,41 @@ function wrapBlfx(X) {
       return original.call(this, args);
     };
   }
+}
+
+/* -------------------------------------------- */
+/*  Duplicate list (Priority by name window)    */
+/* -------------------------------------------- */
+
+const DUPLICATE_CATEGORIES = ['spell', 'weapon', 'feat', 'consumable', 'equipment', 'custom'];
+const titleCase = key => key.replace(/^blfx-/, '').split('-').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+
+/**
+ * Everything both modules animate, for the "Priority by name" window: every entry of BLFX's automatic animation list
+ * (ANIMATION_MAP.dnd5e: spells and features by identifier, weapons by base item, BLFX items by "blfx-" identifier) and
+ * every BLFX condition animation, for which A-A's Global Menu finds an animation by the same name.
+ * The key is what an override matches (identifier / base item / status); names are BLFX's keys in title case, so
+ * A-A's name search runs on English names, as A-A does for English items.
+ * @returns {{key: string, name: string, category: string, aa: string}[]}
+ */
+export function listDuplicates() {
+  const map = blfx?.animationMap?.dnd5e;
+  const out = [];
+  if (map) {
+    for (const category of DUPLICATE_CATEGORIES) {
+      for (const key of Object.keys(map[category] ?? {})) {
+        const name = titleCase(key);
+        const found = aaLookup({ name }, null, { flags: null });
+        if (found?.label) out.push({ key, name, category, aa: found.label });
+      }
+    }
+  }
+  for (const key of BLFX_CONDITIONS) {
+    const name = titleCase(key);
+    const found = aaLookup({ name }, null, { activeEffect: true, flags: null });
+    if (found?.label) out.push({ key, name, category: 'condition', aa: found.label });
+  }
+  return out;
 }
 
 /* -------------------------------------------- */

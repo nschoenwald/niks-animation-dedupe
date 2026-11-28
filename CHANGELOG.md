@@ -2,6 +2,13 @@
 
 All notable changes to Nik's Animation Dedupe are documented in this file.
 
+## [14.4.0] - 2026-11-28
+### Added
+- **Priority by name lists every animation both modules have**: The window now lists each Boss Loot FX animation that your Automated Animations Global Menu also has, so you can switch single spells, weapons, features and conditions to either module without typing their names. Filter the list, see how many you changed, or set them all back to the default. Your own entries are kept under *Other names*.
+
+### Changed
+- **Priority by name**: Weapons also match by their base weapon (for example *longsword* for a *Longsword +1*).
+
 ## [14.3.0] - 2026-11-19
 ### Added
 - **Priority by name**: Pick the module that plays for specific items, effects or conditions, overriding *Priority* for them. Open the list from the module settings and enter a name (for example *Witch Bolt*) or an identifier (*witch-bolt*). Effects and conditions also match by their status or by the item they come from.

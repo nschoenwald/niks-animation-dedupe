@@ -13,7 +13,7 @@
       },
       "Overrides": {
         "Name": "Priorität nach Name",
-        "Hint": "Wähle für bestimmte Items, Effekte oder Zustände, welches Modul abspielt, abweichend von der Priorität.",
+        "Hint": "Wähle für jede Animation, die beide Module haben, oder für andere Items, Effekte oder Zustände, welches Modul abspielt, abweichend von der Priorität.",
         "Label": "Liste bearbeiten"
       },
       "MatchMode": {
@@ -29,13 +29,37 @@
     },
     "Overrides": {
       "Title": "Priorität nach Name",
-      "Intro": "Jeder Eintrag legt fest, welches Modul für ein Item, einen Effekt oder einen Zustand abspielt, statt {global} (eingestellt unter Priorität). Gib den Namen („Hexenblitz“) oder den Bezeichner („witch-bolt“) ein; Groß- und Kleinschreibung, Leerzeichen und Bindestriche spielen keine Rolle. Bei Effekten und Zuständen passen der Name des Effekts, sein Status („poisoned“) und das Item, von dem er stammt.",
+      "Intro": "Wähle für einzelne Animationen, welches Modul statt {global} (eingestellt unter Priorität) abspielt.",
       "Match": "Name oder Bezeichner",
       "Placeholder": "Name oder Bezeichner",
       "Priority": "Modul",
       "Remove": "Entfernen",
       "Add": "Eintrag hinzufügen",
-      "Empty": "Noch keine Einträge."
+      "Empty": "Noch keine Einträge.",
+      "Duplicates": {
+        "Legend": "Animationen, die beide Module haben ({count})",
+        "Hint": "Jede automatische Animation von Boss Loot FX (Zauber und Merkmale nach Bezeichner, Waffen nach Basiswaffe, Zustände nach Status), für die dein Automated-Animations-Global-Menu einen Eintrag mit demselben Namen hat. Animationen aus dem Animation Editor auf einzelnen Items stehen nicht in der Liste; trage sie unten ein.",
+        "Filter": "Nach Name, Art oder Automated-Animations-Eintrag filtern",
+        "Default": "Standard ({global})",
+        "AA": "Automated Animations: {label}",
+        "Changed": "{count} geändert",
+        "Reset": "Alle auf Standard",
+        "NoMatch": "Nichts passt zum Filter.",
+        "None": "Keine Animationen gefunden, die beide Module haben. Die Liste von Boss Loot FX konnte nicht gelesen werden, oder dein Automated-Animations-Global-Menu hat keine Einträge mit denselben Namen."
+      },
+      "Free": {
+        "Legend": "Weitere Namen",
+        "Hint": "Für alles, was die Liste oben nicht abdeckt: Gib einen Namen („Hexenblitz“) oder einen Bezeichner („witch-bolt“) ein; Groß- und Kleinschreibung, Leerzeichen und Bindestriche spielen keine Rolle. Bei Effekten und Zuständen passen der Name des Effekts, sein Status („poisoned“) und das Item, von dem er stammt. Diese Einträge haben Vorrang vor der Liste oben."
+      },
+      "Category": {
+        "spell": "Zauber",
+        "weapon": "Waffe",
+        "feat": "Merkmal",
+        "consumable": "Verbrauchsgegenstand",
+        "equipment": "Ausrüstung",
+        "custom": "Boss-Loot-FX-Item",
+        "condition": "Zustand"
+      }
     }
   }
 }

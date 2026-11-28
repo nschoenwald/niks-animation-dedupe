@@ -1,20 +1,51 @@
 <div class="form-body">
-    <p class="hint">{{localize "NAD.Overrides.Intro" global=(localize globalLabel)}}</p>
+    <p class="hint">{{localize "NAD.Overrides.Intro" global=globalLabel}}</p>
 
-    <ol class="nad-override-list">
-        {{#each rows}}
-        <li class="nad-override">
-            <input type="text" name="match" value="{{match}}" placeholder="{{localize "NAD.Overrides.Placeholder"}}" aria-label="{{localize "NAD.Overrides.Match"}}" spellcheck="false">
-            <select name="priority" aria-label="{{localize "NAD.Overrides.Priority"}}">
-                {{selectOptions ../choices selected=priority localize=true}}
-            </select>
-            <button type="button" class="icon fa-solid fa-trash" data-action="remove" data-tooltip="NAD.Overrides.Remove" aria-label="{{localize "NAD.Overrides.Remove"}}"></button>
-        </li>
-        {{/each}}
-    </ol>
-    <p class="hint nad-override-empty" {{#if rows.length}}hidden{{/if}}>{{localize "NAD.Overrides.Empty"}}</p>
+    <fieldset class="nad-duplicates">
+        <legend>{{localize "NAD.Overrides.Duplicates.Legend" count=duplicates.length}}</legend>
+        {{#if duplicates.length}}
+        <p class="hint">{{localize "NAD.Overrides.Duplicates.Hint"}}</p>
+        <div class="nad-toolbar">
+            <input type="search" class="nad-filter" placeholder="{{localize "NAD.Overrides.Duplicates.Filter"}}" aria-label="{{localize "NAD.Overrides.Duplicates.Filter"}}" spellcheck="false">
+            <span class="nad-changed-count hint">{{localize "NAD.Overrides.Duplicates.Changed" count=changedCount}}</span>
+            <button type="button" data-action="resetAll"><i class="fa-solid fa-rotate-left" inert></i> {{localize "NAD.Overrides.Duplicates.Reset"}}</button>
+        </div>
+        <ol class="nad-duplicate-list">
+            {{#each duplicates}}
+            <li class="nad-duplicate" data-search="{{search}}">
+                <div class="nad-duplicate-name">
+                    <span>{{name}}</span>
+                    <span class="hint">{{categoryLabel}} · {{localize "NAD.Overrides.Duplicates.AA" label=aa}}</span>
+                </div>
+                <select data-key="{{key}}" aria-label="{{name}}">
+                    {{selectOptions ../dupChoices selected=priority}}
+                </select>
+            </li>
+            {{/each}}
+        </ol>
+        <p class="hint nad-filter-empty" hidden>{{localize "NAD.Overrides.Duplicates.NoMatch"}}</p>
+        {{else}}
+        <p class="hint">{{localize "NAD.Overrides.Duplicates.None"}}</p>
+        {{/if}}
+    </fieldset>
 
-    <button type="button" data-action="add"><i class="fa-solid fa-plus" inert></i> {{localize "NAD.Overrides.Add"}}</button>
+    <fieldset>
+        <legend>{{localize "NAD.Overrides.Free.Legend"}}</legend>
+        <p class="hint">{{localize "NAD.Overrides.Free.Hint"}}</p>
+        <ol class="nad-override-list">
+            {{#each rows}}
+            <li class="nad-override">
+                <input type="text" name="match" value="{{match}}" placeholder="{{localize "NAD.Overrides.Placeholder"}}" aria-label="{{localize "NAD.Overrides.Match"}}" spellcheck="false">
+                <select name="priority" aria-label="{{localize "NAD.Overrides.Priority"}}">
+                    {{selectOptions ../choices selected=priority localize=true}}
+                </select>
+                <button type="button" class="icon fa-solid fa-trash" data-action="remove" data-tooltip="NAD.Overrides.Remove" aria-label="{{localize "NAD.Overrides.Remove"}}"></button>
+            </li>
+            {{/each}}
+        </ol>
+        <p class="hint nad-override-empty" {{#if rows.length}}hidden{{/if}}>{{localize "NAD.Overrides.Empty"}}</p>
+        <button type="button" data-action="add"><i class="fa-solid fa-plus" inert></i> {{localize "NAD.Overrides.Add"}}</button>
+    </fieldset>
 
     <template class="nad-override-template">
         <li class="nad-override">

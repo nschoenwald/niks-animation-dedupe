@@ -299,21 +299,48 @@ report('By name, global BLFX: Witch Bolt effect matched via its item, A-A plays'
   if (got) fail++;
   console.log(`${got ? 'FAIL' : 'PASS'}  By name, global BLFX: BLFX skipped for Longsword +1 (A-A animates it): BLFX ${got ? 'plays' : 'skipped'}`);
 }
+// Duplicate list rows are saved with BLFX's key: base item for weapons.
+setOverrides([{ match: 'longsword', priority: 'aa' }]);
+report('By name, global BLFX: weapon matched by base item "longsword", A-A plays', await aaPlays(attack(longsword)), true);
 setOverrides([]);
+
+/* ---------------- duplicate list ---------------- */
+
+{
+  const list = game.modules.get('niks-animation-dedupe').api.listDuplicates();
+  const has = (category, key) => list.some(r => r.category === category && r.key === key);
+  for (const [category, key, want] of [
+    ['spell', 'witch-bolt', true], ['spell', 'fireball', true], ['weapon', 'longsword', true], ['condition', 'poisoned', true],
+    ['condition', 'deafened', false], // A-A Global Menu has no Deafened effect
+  ]) {
+    const got = has(category, key);
+    if (got !== want) fail++;
+    console.log(`${got === want ? 'PASS' : 'FAIL'}  Duplicate list: ${category} ${key} ${got ? 'listed' : 'not listed'}`);
+  }
+  const ok = list.length > 100 && list.every(r => r.key && r.name && r.aa && r.category);
+  if (!ok) fail++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  Duplicate list: ${list.length} rows, all with key, name, A-A entry and type`);
+}
 
 /* ---------------- BLFX line length fix ---------------- */
 
-// The line entries blfx-assets-pack01 3.6.1 registers (scripts/resources.js).
-const assets = new Set([
+// BLFX 3.6.1 picked "width-XXft" by the line's length without checking it exists (fixLineLength works around that).
+// BLFX 3.6.2 drops the ".width-XXft" part and lets Sequencer pick; the workaround must then leave its pick alone.
+// Sequencer's getEntry finds a group path ("...acid.color1") as well as a full one.
+const assets = [
   'blfx.spell.template.line.breath_weapon1.acid.color1.width-30ft',
   'blfx.spell.template.line.breath_weapon1.lightning.color1.width-30ft',
   'blfx.spell.template.line.breath_weapon1.lightning.color1.width-60ft',
   ...[10, 20, 30, 60, 90].map(n => `blfx.spell.template.line.lightning_bolt.color1.width-${n}ft`),
-]);
-globalThis.Sequencer = { Database: { getEntry: name => (assets.has(name) ? { file: name } : false) } };
+];
+globalThis.Sequencer = { Database: { getEntry: name => (assets.some(a => a === name || a.startsWith(`${name}.`)) ? { file: name } : false) } };
 const { helperData } = await import(new URL('./helperFunctions.js', BLFX_ENTRY).href);
+const blfxVersion = JSON.parse(fs.readFileSync(path.join(BLFX_DIR, 'module.json'), 'utf8')).version;
 const line = (anim, distance) => helperData.getAnimationForRayTemplate(`blfx.spell.template.line.${anim}`, { documentName: 'MeasuredTemplate', t: 'ray', distance });
-const lineCases = [
+const lineCases = foundry.utils.isNewerVersion(blfxVersion, '3.6.1') ? [
+  [`BLFX ${blfxVersion}: acid breath, 60 ft line keeps BLFX's pick`, line('breath_weapon1.acid.color1.width-30ft', 60), 'breath_weapon1.acid.color1'],
+  [`BLFX ${blfxVersion}: lightning bolt keeps BLFX's pick`, line('lightning_bolt.color1.width-60ft', 100), 'lightning_bolt.color1'],
+] : [
   ['acid breath, 60 ft line (only 30 ft exists)', line('breath_weapon1.acid.color1.width-30ft', 60), 'breath_weapon1.acid.color1.width-30ft'],
   ['acid breath, 30 ft line', line('breath_weapon1.acid.color1.width-30ft', 30), 'breath_weapon1.acid.color1.width-30ft'],
   ['lightning breath, 60 ft line', line('breath_weapon1.lightning.color1.width-60ft', 60), 'breath_weapon1.lightning.color1.width-60ft'],
