@@ -1,16 +1,481 @@
-.nad-overrides-config .nad-override-list {
-  list-style: none;
-  margin: 0;
+/* Nik's Animation Dedupe: "Priority by name" window.
+ * Foundry's .window-content is a flex column with overflow: hidden, so every level down to the list has to be allowed
+ * to shrink (min-height: 0) and the list itself scrolls. */
+
+.nad-overrides-config {
+  --nad-gap: 0.5rem;
+  --nad-radius: 6px;
+  /* Derived from the text color, so borders show on the dark theme and on parchment alike. */
+  --nad-border: color-mix(in srgb, currentColor 24%, transparent);
+  --nad-muted: var(--color-text-subtle, var(--color-form-hint, #8a8a8a));
+  --nad-row-hover: rgba(127, 127, 127, 0.08);
+  --nad-blfx: #c46a2a;
+  --nad-aa: #3f7fc4;
+  --nad-accent: var(--color-warm-2, #ee9b3a);
+  min-width: 700px;
+  min-height: 600px;
+}
+
+.nad-overrides-config .window-content {
   padding: 0;
+  gap: 0;
+}
+
+.nad-overrides-config .nad-body {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--nad-gap);
+  padding: 0.75rem 1rem 0.5rem;
+}
+
+.nad-overrides-config .nad-body .hint {
+  margin: 0;
+  color: var(--nad-muted);
+}
+
+/* Tabs */
+
+.nad-overrides-config .nad-tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--nad-border);
+}
+
+.nad-overrides-config .nad-tab {
+  flex: 0 0 auto;
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 -1px;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: var(--nad-radius) var(--nad-radius) 0 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nad-muted);
+  font-weight: 600;
+}
+
+.nad-overrides-config .nad-tab:hover {
+  color: var(--color-text-primary, inherit);
+  background: var(--nad-row-hover);
+}
+
+.nad-overrides-config .nad-tab.active {
+  color: var(--color-text-primary, inherit);
+  border-color: var(--nad-border);
+  border-bottom-color: transparent;
+  background: var(--nad-row-hover);
+}
+
+.nad-overrides-config .nad-badge {
+  min-width: 1.5em;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  background: var(--nad-border);
+  font-size: var(--font-size-11, 0.75rem);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.nad-overrides-config .nad-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--nad-gap);
+}
+
+.nad-overrides-config .nad-panel[hidden] {
+  display: none;
+}
+
+/* Search and filters */
+
+.nad-overrides-config .nad-toolbar {
+  display: flex;
+  gap: var(--nad-gap);
+}
+
+.nad-overrides-config .nad-search {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.nad-overrides-config .nad-search > i {
+  position: absolute;
+  left: 0.6rem;
+  color: var(--nad-muted);
+  pointer-events: none;
+}
+
+.nad-overrides-config .nad-search input {
+  flex: 1;
+  padding-left: 2rem;
+}
+
+.nad-overrides-config .nad-show {
+  flex: 0 0 13rem;
+}
+
+.nad-overrides-config .nad-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.nad-overrides-config .nad-chips-label {
+  flex: 0 0 4.5rem;
+  color: var(--nad-muted);
+  font-size: var(--font-size-12, 0.8rem);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.nad-overrides-config .nad-chip {
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--nad-border);
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+  font-size: var(--font-size-12, 0.8rem);
+  line-height: 1.6;
+}
+
+.nad-overrides-config .nad-chip:hover {
+  background: var(--nad-row-hover);
+}
+
+.nad-overrides-config .nad-chip[aria-pressed="true"] {
+  border-color: var(--nad-accent);
+  background: color-mix(in srgb, var(--nad-accent) 22%, transparent);
+  color: var(--color-text-primary, inherit);
+}
+
+.nad-overrides-config .nad-chip-count {
+  color: var(--nad-muted);
+  font-size: var(--font-size-11, 0.75rem);
+}
+
+.nad-overrides-config .nad-bulk {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--nad-gap);
+  font-size: var(--font-size-12, 0.8rem);
+}
+
+.nad-overrides-config .nad-showing {
+  color: var(--nad-muted);
+}
+
+.nad-overrides-config .nad-bulk button,
+.nad-overrides-config .nad-clear {
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  padding: 0.1rem 0.6rem;
+  font-size: var(--font-size-12, 0.8rem);
+  line-height: 1.6;
+}
+
+.nad-overrides-config .nad-clear[hidden] {
+  display: none;
+}
+
+.nad-overrides-config .nad-bulk-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.nad-overrides-config .nad-bulk-label {
+  color: var(--nad-muted);
+}
+
+/* Table */
+
+.nad-overrides-config .nad-table {
+  container-type: inline-size;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--nad-border);
+  border-radius: var(--nad-radius);
+  overflow: hidden;
+}
+
+.nad-overrides-config .nad-table-head,
+.nad-overrides-config .nad-row {
+  display: grid;
+  grid-template-columns: minmax(11rem, 1.3fr) minmax(8rem, 1fr) minmax(9rem, 1fr) 14.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3rem 0.75rem;
+}
+
+.nad-overrides-config .nad-table-head {
+  border-bottom: 1px solid var(--nad-border);
+  background: var(--nad-row-hover);
+  color: var(--nad-muted);
+  font-size: var(--font-size-11, 0.75rem);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.nad-overrides-config .nad-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  scrollbar-gutter: stable;
+}
+
+.nad-overrides-config .nad-row {
+  border-left: 3px solid transparent;
+  padding-left: calc(0.75rem - 3px);
+}
+
+.nad-overrides-config .nad-row + .nad-row {
+  border-top: 1px solid color-mix(in srgb, var(--nad-border) 55%, transparent);
+}
+
+.nad-overrides-config .nad-row:hover {
+  background: var(--nad-row-hover);
+}
+
+.nad-overrides-config .nad-row[hidden] {
+  display: none;
+}
+
+.nad-overrides-config .nad-row.nad-set {
+  border-left-color: var(--nad-accent);
+}
+
+.nad-overrides-config .nad-row.nad-dirty .nad-name::after {
+  content: " •";
+  color: var(--nad-accent);
+}
+
+.nad-overrides-config .nad-cell-name {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.nad-overrides-config .nad-type-icon {
+  flex: 0 0 1.2rem;
+  text-align: center;
+  color: var(--nad-muted);
+}
+
+.nad-overrides-config .nad-name-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nad-overrides-config .nad-name,
+.nad-overrides-config .nad-aa-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nad-overrides-config .nad-name {
+  font-weight: 600;
+}
+
+.nad-overrides-config .nad-key {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--nad-muted);
+  font-family: var(--font-mono, monospace);
+  font-size: var(--font-size-11, 0.75rem);
+}
+
+.nad-overrides-config .nad-cell-tags,
+.nad-overrides-config .nad-cell-aa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+/* One line: the entry name shortens (full name in the tooltip), the menu tag stays. */
+.nad-overrides-config .nad-cell-aa {
+  flex-wrap: nowrap;
+}
+
+.nad-overrides-config .nad-cell-aa .nad-aa-label {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.nad-overrides-config .nad-cell-aa .nad-tag {
+  flex: 0 0 auto;
+}
+
+.nad-overrides-config .nad-tag {
+  padding: 0 0.4rem;
+  border: 1px solid var(--nad-border);
+  border-radius: 4px;
+  color: var(--nad-muted);
+  font-size: var(--font-size-11, 0.75rem);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* Narrow window: drop the Boss Loot FX tags column (the Animates filter still finds them). */
+@container (max-width: 760px) {
+  .nad-overrides-config .nad-table-head,
+  .nad-overrides-config .nad-row {
+    grid-template-columns: minmax(9rem, 1.2fr) minmax(8rem, 1fr) 13rem;
+  }
+
+  .nad-overrides-config .nad-table-head > :nth-child(2),
+  .nad-overrides-config .nad-cell-tags {
+    display: none;
+  }
+}
+
+/* Default / BLFX / A-A switch */
+
+.nad-overrides-config .nad-segmented {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  border: 1px solid var(--nad-border);
+  border-radius: var(--nad-radius);
+  overflow: hidden;
+}
+
+.nad-overrides-config .nad-seg {
+  position: relative;
+  display: flex;
+  margin: 0;
+  cursor: pointer;
+}
+
+.nad-overrides-config .nad-seg + .nad-seg {
+  border-left: 1px solid var(--nad-border);
+}
+
+.nad-overrides-config .nad-seg input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.nad-overrides-config .nad-seg span {
+  flex: 1;
+  padding: 0.2rem 0.3rem;
+  text-align: center;
+  font-size: var(--font-size-12, 0.8rem);
+  white-space: nowrap;
+  color: var(--nad-muted);
+}
+
+.nad-overrides-config .nad-seg:hover span {
+  background: var(--nad-row-hover);
+  color: var(--color-text-primary, inherit);
+}
+
+.nad-overrides-config .nad-seg input:focus-visible + span {
+  outline: 2px solid var(--button-focus-outline-color, var(--nad-accent));
+  outline-offset: -2px;
+}
+
+.nad-overrides-config .nad-seg input:checked + span {
+  color: var(--color-text-primary, inherit);
+  font-weight: 600;
+}
+
+.nad-overrides-config .nad-seg-default input:checked + span {
+  background: color-mix(in srgb, var(--nad-muted) 22%, transparent);
+}
+
+.nad-overrides-config .nad-seg-blfx input:checked + span {
+  background: color-mix(in srgb, var(--nad-blfx) 35%, transparent);
+}
+
+.nad-overrides-config .nad-seg-aa input:checked + span {
+  background: color-mix(in srgb, var(--nad-aa) 35%, transparent);
+}
+
+/* Empty states */
+
+.nad-overrides-config .nad-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nad-gap);
+  padding: 2rem 1rem;
+  color: var(--nad-muted);
+  text-align: center;
+}
+
+.nad-overrides-config .nad-empty[hidden] {
+  display: none;
+}
+
+.nad-overrides-config .nad-empty > i {
+  font-size: 2rem;
+  opacity: 0.6;
+}
+
+.nad-overrides-config .nad-empty p {
+  margin: 0;
+}
+
+.nad-overrides-config .nad-empty button {
+  width: auto;
+}
+
+/* Other names */
+
+.nad-overrides-config .nad-override-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--nad-gap);
 }
 
 .nad-overrides-config .nad-override {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--nad-gap);
 }
 
 .nad-overrides-config .nad-override input {
@@ -22,54 +487,84 @@
 }
 
 .nad-overrides-config .nad-override button.icon {
-  flex: 0 0 var(--input-height);
+  flex: 0 0 var(--input-height, 2rem);
 }
 
-.nad-overrides-config .nad-toolbar {
+.nad-overrides-config .nad-add {
+  align-self: flex-start;
+  width: auto;
+}
+
+/* Footer */
+
+.nad-overrides-config .nad-footer {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--nad-gap);
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--nad-border);
 }
 
-.nad-overrides-config .nad-toolbar .nad-filter {
-  flex: 1;
-}
-
-.nad-overrides-config .nad-toolbar button {
+.nad-overrides-config .nad-footer > button {
   flex: 0 0 auto;
+  width: auto;
+  padding: 0 1rem;
 }
 
-.nad-overrides-config .nad-duplicate-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 22rem;
-  overflow-y: auto;
+.nad-overrides-config .nad-footer .nad-save {
+  min-width: 9rem;
 }
 
-.nad-overrides-config .nad-duplicate {
+.nad-overrides-config .nad-pending {
+  flex: 1;
+  color: var(--nad-muted);
+  font-size: var(--font-size-12, 0.8rem);
+  text-align: right;
+}
+
+.nad-overrides-config .nad-pending.nad-has-unsaved {
+  color: var(--color-text-primary, inherit);
+}
+
+.nad-overrides-config .nad-more {
+  position: relative;
+}
+
+.nad-overrides-config .nad-more-toggle {
+  width: auto;
+  padding: 0 0.8rem;
+}
+
+.nad-overrides-config .nad-more-pop {
+  position: absolute;
+  bottom: calc(100% + 0.3rem);
+  left: 0;
+  z-index: 10;
+  min-width: 16rem;
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0;
-  border-bottom: 1px solid var(--color-border, rgba(0, 0, 0, 0.1));
+  flex-direction: column;
+  padding: 0.3rem;
+  border: 1px solid var(--nad-border);
+  border-radius: var(--nad-radius);
+  background: var(--color-cool-5, var(--background, #1c1c22));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
-.nad-overrides-config .nad-duplicate[hidden] {
+.nad-overrides-config .nad-more-pop[hidden] {
   display: none;
 }
 
-.nad-overrides-config .nad-duplicate-name {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+.nad-overrides-config .nad-more-pop button {
+  justify-content: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  border: none;
+  background: none;
+  box-shadow: none;
+  text-align: left;
 }
 
-.nad-overrides-config .nad-duplicate-name .hint {
-  font-size: var(--font-size-11, 0.75rem);
-}
-
-.nad-overrides-config .nad-duplicate select {
-  flex: 0 0 13rem;
+.nad-overrides-config .nad-more-pop button:hover,
+.nad-overrides-config .nad-more-pop button:focus-visible {
+  background: var(--nad-row-hover);
 }

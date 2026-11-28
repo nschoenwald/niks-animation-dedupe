@@ -1,0 +1,16 @@
+<footer class="nad-footer">
+    <div class="nad-more">
+        <button type="button" class="nad-more-toggle" data-action="toggleMore" aria-expanded="false" aria-haspopup="menu">
+            <i class="fa-solid fa-ellipsis" inert></i> {{localize "NAD.Overrides.More.Label"}}
+        </button>
+        <div class="nad-more-pop" role="menu" hidden>
+            <button type="button" role="menuitem" data-action="exportSettings"><i class="fa-solid fa-download" inert></i> {{localize "NAD.Overrides.More.Export"}}</button>
+            <button type="button" role="menuitem" data-action="importSettings"><i class="fa-solid fa-upload" inert></i> {{localize "NAD.Overrides.More.Import"}}</button>
+            <button type="button" role="menuitem" data-action="resetAll"><i class="fa-solid fa-rotate-left" inert></i> {{localize "NAD.Overrides.More.Reset"}}</button>
+        </div>
+        <input type="file" class="nad-import-input" accept=".json,application/json" hidden>
+    </div>
+    <span class="nad-pending" aria-live="polite"></span>
+    <button type="button" data-action="close">{{localize "COMMON.Cancel"}}</button>
+    <button type="submit" class="nad-save"><i class="fa-solid fa-floppy-disk" inert></i> {{localize "SETTINGS.Save"}}</button>
+</footer>

@@ -371,32 +371,60 @@ function wrapBlfx(X) {
 const DUPLICATE_CATEGORIES = ['spell', 'weapon', 'feat', 'consumable', 'equipment', 'custom'];
 const titleCase = key => key.replace(/^blfx-/, '').split('-').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 
+// What each module animates, as filter tags. BLFX: its triggers; A-A: the Global Menu the entry is in.
+const BLFX_TAG_OF_TRIGGER = {
+  afterAttack: 'attack', afterThrown: 'attack', afterDamage: 'damage', afterItemUse: 'use', postUseActivity: 'use',
+  createTemplate: 'template', afterActiveEffects: 'effect', deleteActiveEffects: 'effect', afterSummon: 'summon',
+};
+const AA_TAG_OF_MENU = { melee: 'attack', range: 'attack', ontoken: 'use', templatefx: 'template', aura: 'aura', aefx: 'effect', preset: 'preset' };
+const TAG_ORDER = ['attack', 'damage', 'use', 'template', 'aura', 'effect', 'summon', 'preset'];
+const sortTags = tags => [...new Set(tags)].filter(Boolean).sort((a, b) => TAG_ORDER.indexOf(a) - TAG_ORDER.indexOf(b));
+
 /**
- * Everything both modules animate, for the "Priority by name" window: every entry of BLFX's automatic animation list
- * (ANIMATION_MAP.dnd5e: spells and features by identifier, weapons by base item, BLFX items by "blfx-" identifier) and
- * every BLFX condition animation, for which A-A's Global Menu finds an animation by the same name.
+ * Everything both modules animate, for the "Priority by name" window. Built in the world each time it is called,
+ * from BLFX's automatic animation list (ANIMATION_MAP.dnd5e: spells and features by identifier, weapons by base item,
+ * BLFX items by "blfx-" identifier, plus BLFX's condition animations) and A-A's live Global Menu
+ * (AutorecManager.getAutorecEntries(), searched like A-A does). A row is kept when A-A finds an entry by the same name.
  * The key is what an override matches (identifier / base item / status); names are BLFX's keys in title case, so
  * A-A's name search runs on English names, as A-A does for English items.
- * @returns {{key: string, name: string, category: string, aa: string}[]}
+ * One row per key: a key BLFX has in several categories (e.g. "web" as spell and feature) is one override anyway,
+ * so its categories and tags are merged.
+ * @returns {{key: string, name: string, category: string, categories: string[], aa: string, aaMenu: string,
+ *   blfxTags: string[], aaTags: string[], tags: string[]}[]}
  */
 export function listDuplicates() {
   const map = blfx?.animationMap?.dnd5e;
-  const out = [];
+  const byKey = new Map();
+  const push = (key, category, blfxTags, found) => {
+    const row = byKey.get(key);
+    if (row) {
+      if (!row.categories.includes(category)) row.categories.push(category);
+      row.blfxTags = sortTags([...row.blfxTags, ...blfxTags]);
+      row.tags = sortTags([...row.blfxTags, ...row.aaTags]);
+      return;
+    }
+    const aaTags = sortTags([AA_TAG_OF_MENU[found.menu]]);
+    blfxTags = sortTags(blfxTags);
+    // A-A's spelling when it is the same name ("Arms of Hadar" rather than "Arms Of Hadar").
+    const name = rinse(found.label) === rinse(titleCase(key)) ? found.label : titleCase(key);
+    byKey.set(key, {
+      key, name, category, categories: [category], aa: found.label, aaMenu: found.menu ?? '',
+      blfxTags, aaTags, tags: sortTags([...blfxTags, ...aaTags]),
+    });
+  };
   if (map) {
     for (const category of DUPLICATE_CATEGORIES) {
-      for (const key of Object.keys(map[category] ?? {})) {
-        const name = titleCase(key);
-        const found = aaLookup({ name }, null, { flags: null });
-        if (found?.label) out.push({ key, name, category, aa: found.label });
+      for (const [key, triggers] of Object.entries(map[category] ?? {})) {
+        const found = aaLookup({ name: titleCase(key) }, null, { flags: null });
+        if (found?.label) push(key, category, Object.keys(triggers ?? {}).map(t => BLFX_TAG_OF_TRIGGER[t]), found);
       }
     }
   }
   for (const key of BLFX_CONDITIONS) {
-    const name = titleCase(key);
-    const found = aaLookup({ name }, null, { activeEffect: true, flags: null });
-    if (found?.label) out.push({ key, name, category: 'condition', aa: found.label });
+    const found = aaLookup({ name: titleCase(key) }, null, { activeEffect: true, flags: null });
+    if (found?.label) push(key, 'condition', ['effect'], found);
   }
-  return out;
+  return [...byKey.values()];
 }
 
 /* -------------------------------------------- */

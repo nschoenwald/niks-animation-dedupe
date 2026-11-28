@@ -2,6 +2,18 @@
 
 All notable changes to Nik's Animation Dedupe are documented in this file.
 
+## [14.5.0] - 2026-11-28
+### Added
+- **Export and import settings**: Save this module's settings, including your *Priority by name* choices, to a file and load them again, for example in another world. Find it under *More* in the *Priority by name* window.
+- **Filters in Priority by name**: Filter the list by type (spells, weapons, features, Boss Loot FX items, conditions) and by what is animated (attack, damage, cast or use, template, aura, effect, summon, preset), show only changed rows or rows set to one module, and set all rows the filter shows to *Default*, *BLFX* or *A-A* at once.
+
+### Changed
+- **Priority by name window redesigned**: Two tabs (*Animations both modules have* and *Other names*), one row per animation showing what each module animates, and a three-way switch instead of a dropdown. The window can be resized, and the footer shows how many rows are changed and not yet saved.
+
+### Fixed
+- **Priority by name**: The list can be scrolled again.
+- **Priority by name**: Animations Boss Loot FX has under two types (such as *Web* as a spell and a feature) are one row now. Before, changing one row also changed the other.
+
 ## [14.4.0] - 2026-11-28
 ### Added
 - **Priority by name lists every animation both modules have**: The window now lists each Boss Loot FX animation that your Automated Animations Global Menu also has, so you can switch single spells, weapons, features and conditions to either module without typing their names. Filter the list, see how many you changed, or set them all back to the default. Your own entries are kept under *Other names*.

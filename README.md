@@ -64,11 +64,16 @@ nothing.
 - **Priority by name**: choose the module that plays for single animations, overriding *Priority* for them. Only the
   GM can edit it.
   - *Animations both modules have*: every Boss Loot FX automatic animation (spells and features by identifier, weapons
-    by base item, conditions) for which your Automated Animations Global Menu has an entry with the same name, each set
-    to *Default*, *Boss Loot FX* or *Automated Animations*. Filter by name, type or Automated Animations entry.
+    by base item, conditions) for which your Automated Animations Global Menu has an entry with the same name. It is
+    built in your world each time the window opens. Each row shows what both modules animate and switches between
+    *Default*, *BLFX* and *A-A*. Search by name, filter by type (spells, weapons, features, conditions…) and by what is
+    animated (attack, damage, cast, template, aura, effect, summon), show only the changed rows, and set all rows the
+    filter shows at once.
   - *Other names*: anything else, by name (*Witch Bolt*, *Hexenblitz*) or identifier (*witch-bolt*); case, spaces and
     hyphens don't matter. For effects and conditions, the effect's name, its status (*poisoned*) or the item it comes
     from all match. These win over the list.
+  - *More*: export this module's settings to a file, import them again (in another world, for example), or set all
+    animations back to default. The file uses the same format as the Nik's Tweaks settings export.
 - **What counts as a duplicate**:
   - *Same activity* (default): the other module is skipped if the module with priority animates the activity at any
     moment: attack, damage, use, template or summon. This also covers one module playing on the attack roll and the

@@ -13,7 +13,7 @@
       },
       "Overrides": {
         "Name": "Priority by name",
-        "Hint": "Pick the module that plays for each animation both modules have, or for any other item, effect or condition, overriding Priority for them.",
+        "Hint": "Pick the module that plays for single animations, overriding Priority for them. Also exports and imports this module's settings.",
         "Label": "Edit list"
       },
       "MatchMode": {
@@ -29,29 +29,42 @@
     },
     "Overrides": {
       "Title": "Priority by name",
-      "Intro": "Choose which module plays for single animations instead of {global} (set under Priority).",
-      "Match": "Name or identifier",
-      "Placeholder": "Name or identifier",
-      "Priority": "Module",
-      "Remove": "Remove",
-      "Add": "Add entry",
-      "Empty": "No entries yet.",
-      "Duplicates": {
-        "Legend": "Animations both modules have ({count})",
-        "Hint": "Every Boss Loot FX automatic animation (spells and features by identifier, weapons by base item, conditions by status) for which your Automated Animations Global Menu has an entry with the same name. Animation Editor animations on single items aren't listed; add them below.",
-        "Filter": "Filter by name, type or Automated Animations entry",
-        "Default": "Default ({global})",
-        "AA": "Automated Animations: {label}",
-        "Changed": "{count} changed",
-        "Reset": "All to default",
-        "NoMatch": "Nothing matches the filter.",
-        "None": "No animations found that both modules have. Boss Loot FX's list couldn't be read, or your Automated Animations Global Menu has no entries with the same names."
+      "Tabs": {
+        "List": "Animations both modules have",
+        "Free": "Other names"
       },
-      "Free": {
-        "Legend": "Other names",
-        "Hint": "For anything the list above doesn't cover: enter a name (\"Witch Bolt\") or an identifier (\"witch-bolt\"); case, spaces and hyphens don't matter. For effects and conditions, the effect's name, its status (\"poisoned\") or the item it comes from all match. These entries win over the list above."
+      "List": {
+        "Hint": "Pick the module that plays for single animations. Default follows Priority ({global}). The list is built from Boss Loot FX's automatic animations and your Automated Animations Global Menu each time this window opens.",
+        "Search": "Search by name, identifier or Automated Animations entry",
+        "Show": "Show",
+        "ShowOption": {
+          "all": "All",
+          "changed": "Changed from default",
+          "default": "On default",
+          "blfx": "Boss Loot FX",
+          "aa": "Automated Animations"
+        },
+        "Type": "Type",
+        "Animation": "Animates",
+        "Showing": "Showing {shown} of {total}",
+        "Clear": "Clear filters",
+        "ClearAll": "Clear search and filters",
+        "SetShown": "Set all shown to",
+        "Columns": {
+          "Name": "Name",
+          "Plays": "Plays"
+        },
+        "PlaysFor": "Which module plays for {name}",
+        "NoMatch": "No animations match your search and filters.",
+        "None": "No animations found that both modules have. Boss Loot FX's list couldn't be read, or your Automated Animations Global Menu has no entries with the same names. Use Other names instead."
       },
-      "Category": {
+      "Choice": {
+        "Default": "Default",
+        "DefaultTooltip": "Follows Priority: {global}",
+        "Blfx": "BLFX",
+        "AA": "A-A"
+      },
+      "Type": {
         "spell": "Spell",
         "weapon": "Weapon",
         "feat": "Feature",
@@ -59,6 +72,68 @@
         "equipment": "Equipment",
         "custom": "Boss Loot FX item",
         "condition": "Condition"
+      },
+      "Tag": {
+        "attack": "Attack",
+        "damage": "Damage",
+        "use": "Cast / use",
+        "template": "Template",
+        "aura": "Aura",
+        "effect": "Effect",
+        "summon": "Summon",
+        "preset": "Preset"
+      },
+      "TagHint": {
+        "attack": "Boss Loot FX animates the attack roll, or Automated Animations has a melee or ranged entry",
+        "damage": "Boss Loot FX animates the damage roll",
+        "use": "Boss Loot FX animates casting or using it, or Automated Animations has an on-token entry",
+        "template": "Boss Loot FX animates its template, or Automated Animations has a template entry",
+        "aura": "Automated Animations has an aura entry",
+        "effect": "Boss Loot FX animates its effect or condition, or Automated Animations has an active effect entry",
+        "summon": "Boss Loot FX animates the summon",
+        "preset": "Automated Animations uses a preset (teleport, projectile to template and others)"
+      },
+      "AAMenu": {
+        "melee": "Melee",
+        "range": "Ranged",
+        "ontoken": "On token",
+        "templatefx": "Template",
+        "aura": "Aura",
+        "preset": "Preset",
+        "aefx": "Active effect"
+      },
+      "Free": {
+        "Hint": "For anything the list doesn't cover, such as Animation Editor animations on single items: enter a name (\"Witch Bolt\") or an identifier (\"witch-bolt\"); case, spaces and hyphens don't matter. For effects and conditions, the effect's name, its status (\"poisoned\") or the item it comes from all match. These entries win over the list.",
+        "Match": "Name or identifier",
+        "Placeholder": "Name or identifier",
+        "Module": "Module",
+        "Remove": "Remove",
+        "Add": "Add entry",
+        "Empty": "No entries yet."
+      },
+      "Footer": {
+        "Set": "{count} not on default",
+        "Unsaved": "{count} unsaved"
+      },
+      "More": {
+        "Label": "More",
+        "Export": "Export settings…",
+        "Import": "Import settings…",
+        "Reset": "Set all animations to default…"
+      },
+      "Reset": {
+        "Title": "Set all animations to default",
+        "Content": "Set every animation in the list back to Default? Other names are kept. Nothing is saved until you click Save."
+      },
+      "Export": {
+        "Done": "Settings exported to {filename}. Unsaved choices in this window are included."
+      },
+      "Import": {
+        "Title": "Import settings",
+        "Content": "<em>{filename}</em> has {entries} Priority by name entries and {others} other settings. Import them now? They replace your current entries and settings, and unsaved changes in this window are lost.",
+        "Done": "Settings imported from {filename}.",
+        "Invalid": "{filename} isn't a Nik's Animation Dedupe settings export.",
+        "NoPermission": "You don't have permission to change world settings."
       }
     }
   }

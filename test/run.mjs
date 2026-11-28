@@ -317,6 +317,17 @@ setOverrides([]);
     if (got !== want) fail++;
     console.log(`${got === want ? 'PASS' : 'FAIL'}  Duplicate list: ${category} ${key} ${got ? 'listed' : 'not listed'}`);
   }
+  const keysUnique = new Set(list.map(r => r.key)).size === list.length;
+  const web = list.find(r => r.key === 'web');
+  const merged = keysUnique && web?.categories?.includes('spell') && web.categories.includes('feat');
+  if (!merged) fail++;
+  console.log(`${merged ? 'PASS' : 'FAIL'}  Duplicate list: one row per key, "web" has both its types (${web?.categories})`);
+  const tagged = list.find(r => r.key === 'fireball')?.tags?.includes('template') && list.find(r => r.key === 'poisoned')?.tags?.includes('effect');
+  if (!tagged) fail++;
+  console.log(`${tagged ? 'PASS' : 'FAIL'}  Duplicate list: tags (Fireball template, Poisoned effect)`);
+  const spelled = list.find(r => r.key === 'arms-of-hadar')?.name;
+  if (spelled && spelled !== 'Arms of Hadar') fail++;
+  console.log(`${!spelled || spelled === 'Arms of Hadar' ? 'PASS' : 'FAIL'}  Duplicate list: A-A spelling used for the name (${spelled})`);
   const ok = list.length > 100 && list.every(r => r.key && r.name && r.aa && r.category);
   if (!ok) fail++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  Duplicate list: ${list.length} rows, all with key, name, A-A entry and type`);
@@ -352,6 +363,22 @@ for (const [name, got, want] of lineCases) {
   const ok = got === `blfx.spell.template.line.${want}`;
   if (!ok) fail++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  Line length: ${name}: ${got.replace('blfx.spell.template.line.', '')}${ok ? '' : ` (expected ${want})`}`);
+}
+
+/* ---------------- export / import ---------------- */
+
+{
+  const io = await import('../scripts/settings-io.js');
+  const check = (name, cond, info = '') => { if (!cond) fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  Settings file: ${name}${info ? ` (${info})` : ''}`); };
+  const exp = io.buildExport({ enabled: true, priority: 'aa', matchMode: 'trigger', overrides: [{ match: ' witch-bolt ', priority: 'blfx' }, { match: '', priority: 'aa' }], debug: true }, { version: '14.5.0', user: 'GM', date: new Date('2026-11-28T12:00:00Z') });
+  const mod = exp.modules['niks-animation-dedupe'];
+  check('export format 2, grouped by module', exp.format === 2 && mod.version === '14.5.0' && exp.exportedAt === '2026-11-28T12:00:00.000Z');
+  check('export keeps world settings only, cleans entries', !('debug' in mod.settings) && JSON.stringify(mod.settings.overrides) === '[{"match":"witch-bolt","priority":"blfx"}]');
+  check('filename', io.exportFilename(new Date('2026-11-28T12:00:00Z')) === 'niks-animation-dedupe-settings-2026-11-28.json');
+  check('round trip', JSON.stringify(io.readImport(JSON.parse(JSON.stringify(exp)))) === JSON.stringify(mod.settings));
+  const mixed = io.readImport({ format: 2, modules: { 'niks-animation-dedupe': { settings: { enabled: 'yes', priority: 'blfx', matchMode: 'other', overrides: [{ match: 'x', priority: 'nope' }, null, { match: 'Bless', priority: 'aa' }] } }, 'niks-foundry-tweaks': { settings: { a: 1 } } } });
+  check('import drops invalid values', JSON.stringify(mixed) === '{"priority":"blfx","overrides":[{"match":"Bless","priority":"aa"}]}', JSON.stringify(mixed));
+  check('import rejects other files', io.readImport({ format: 2, modules: { 'niks-foundry-tweaks': { settings: {} } } }) === null && io.readImport({ module: 'x' }) === null && io.readImport(null) === null);
 }
 
 console.log(`\n${fail ? `${fail} FAILED` : 'All passed'}`);

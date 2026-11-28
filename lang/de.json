@@ -13,7 +13,7 @@
       },
       "Overrides": {
         "Name": "Priorität nach Name",
-        "Hint": "Wähle für jede Animation, die beide Module haben, oder für andere Items, Effekte oder Zustände, welches Modul abspielt, abweichend von der Priorität.",
+        "Hint": "Wähle für einzelne Animationen, welches Modul abspielt, abweichend von der Priorität. Hier lassen sich auch die Einstellungen des Moduls exportieren und importieren.",
         "Label": "Liste bearbeiten"
       },
       "MatchMode": {
@@ -29,29 +29,42 @@
     },
     "Overrides": {
       "Title": "Priorität nach Name",
-      "Intro": "Wähle für einzelne Animationen, welches Modul statt {global} (eingestellt unter Priorität) abspielt.",
-      "Match": "Name oder Bezeichner",
-      "Placeholder": "Name oder Bezeichner",
-      "Priority": "Modul",
-      "Remove": "Entfernen",
-      "Add": "Eintrag hinzufügen",
-      "Empty": "Noch keine Einträge.",
-      "Duplicates": {
-        "Legend": "Animationen, die beide Module haben ({count})",
-        "Hint": "Jede automatische Animation von Boss Loot FX (Zauber und Merkmale nach Bezeichner, Waffen nach Basiswaffe, Zustände nach Status), für die dein Automated-Animations-Global-Menu einen Eintrag mit demselben Namen hat. Animationen aus dem Animation Editor auf einzelnen Items stehen nicht in der Liste; trage sie unten ein.",
-        "Filter": "Nach Name, Art oder Automated-Animations-Eintrag filtern",
-        "Default": "Standard ({global})",
-        "AA": "Automated Animations: {label}",
-        "Changed": "{count} geändert",
-        "Reset": "Alle auf Standard",
-        "NoMatch": "Nichts passt zum Filter.",
-        "None": "Keine Animationen gefunden, die beide Module haben. Die Liste von Boss Loot FX konnte nicht gelesen werden, oder dein Automated-Animations-Global-Menu hat keine Einträge mit denselben Namen."
+      "Tabs": {
+        "List": "Animationen, die beide Module haben",
+        "Free": "Weitere Namen"
       },
-      "Free": {
-        "Legend": "Weitere Namen",
-        "Hint": "Für alles, was die Liste oben nicht abdeckt: Gib einen Namen („Hexenblitz“) oder einen Bezeichner („witch-bolt“) ein; Groß- und Kleinschreibung, Leerzeichen und Bindestriche spielen keine Rolle. Bei Effekten und Zuständen passen der Name des Effekts, sein Status („poisoned“) und das Item, von dem er stammt. Diese Einträge haben Vorrang vor der Liste oben."
+      "List": {
+        "Hint": "Wähle für einzelne Animationen, welches Modul abspielt. Standard folgt der Priorität ({global}). Die Liste wird bei jedem Öffnen aus den automatischen Animationen von Boss Loot FX und deinem Automated-Animations-Global-Menu erstellt.",
+        "Search": "Nach Name, Bezeichner oder Automated-Animations-Eintrag suchen",
+        "Show": "Anzeigen",
+        "ShowOption": {
+          "all": "Alle",
+          "changed": "Vom Standard abweichend",
+          "default": "Auf Standard",
+          "blfx": "Boss Loot FX",
+          "aa": "Automated Animations"
+        },
+        "Type": "Art",
+        "Animation": "Animiert",
+        "Showing": "{shown} von {total} angezeigt",
+        "Clear": "Filter zurücksetzen",
+        "ClearAll": "Suche und Filter zurücksetzen",
+        "SetShown": "Alle angezeigten auf",
+        "Columns": {
+          "Name": "Name",
+          "Plays": "Spielt ab"
+        },
+        "PlaysFor": "Welches Modul für {name} abspielt",
+        "NoMatch": "Keine Animation passt zu Suche und Filtern.",
+        "None": "Keine Animationen gefunden, die beide Module haben. Die Liste von Boss Loot FX konnte nicht gelesen werden, oder dein Automated-Animations-Global-Menu hat keine Einträge mit denselben Namen. Nutze stattdessen Weitere Namen."
       },
-      "Category": {
+      "Choice": {
+        "Default": "Standard",
+        "DefaultTooltip": "Folgt der Priorität: {global}",
+        "Blfx": "BLFX",
+        "AA": "A-A"
+      },
+      "Type": {
         "spell": "Zauber",
         "weapon": "Waffe",
         "feat": "Merkmal",
@@ -59,6 +72,68 @@
         "equipment": "Ausrüstung",
         "custom": "Boss-Loot-FX-Item",
         "condition": "Zustand"
+      },
+      "Tag": {
+        "attack": "Angriff",
+        "damage": "Schaden",
+        "use": "Wirken / Einsatz",
+        "template": "Schablone",
+        "aura": "Aura",
+        "effect": "Effekt",
+        "summon": "Beschwörung",
+        "preset": "Preset"
+      },
+      "TagHint": {
+        "attack": "Boss Loot FX animiert den Angriffswurf, oder Automated Animations hat einen Nahkampf- oder Fernkampf-Eintrag",
+        "damage": "Boss Loot FX animiert den Schadenswurf",
+        "use": "Boss Loot FX animiert das Wirken oder den Einsatz, oder Automated Animations hat einen On-Token-Eintrag",
+        "template": "Boss Loot FX animiert die Schablone, oder Automated Animations hat einen Schablonen-Eintrag",
+        "aura": "Automated Animations hat einen Aura-Eintrag",
+        "effect": "Boss Loot FX animiert den Effekt oder Zustand, oder Automated Animations hat einen Active-Effect-Eintrag",
+        "summon": "Boss Loot FX animiert die Beschwörung",
+        "preset": "Automated Animations nutzt ein Preset (Teleport, Projektil zur Schablone und andere)"
+      },
+      "AAMenu": {
+        "melee": "Nahkampf",
+        "range": "Fernkampf",
+        "ontoken": "On Token",
+        "templatefx": "Schablone",
+        "aura": "Aura",
+        "preset": "Preset",
+        "aefx": "Active Effect"
+      },
+      "Free": {
+        "Hint": "Für alles, was die Liste nicht abdeckt, etwa Animationen aus dem Animation Editor auf einzelnen Items: Gib einen Namen („Hexenblitz“) oder einen Bezeichner („witch-bolt“) ein; Groß- und Kleinschreibung, Leerzeichen und Bindestriche spielen keine Rolle. Bei Effekten und Zuständen passen der Name des Effekts, sein Status („poisoned“) und das Item, von dem er stammt. Diese Einträge haben Vorrang vor der Liste.",
+        "Match": "Name oder Bezeichner",
+        "Placeholder": "Name oder Bezeichner",
+        "Module": "Modul",
+        "Remove": "Entfernen",
+        "Add": "Eintrag hinzufügen",
+        "Empty": "Noch keine Einträge."
+      },
+      "Footer": {
+        "Set": "{count} nicht auf Standard",
+        "Unsaved": "{count} nicht gespeichert"
+      },
+      "More": {
+        "Label": "Mehr",
+        "Export": "Einstellungen exportieren…",
+        "Import": "Einstellungen importieren…",
+        "Reset": "Alle Animationen auf Standard…"
+      },
+      "Reset": {
+        "Title": "Alle Animationen auf Standard",
+        "Content": "Alle Animationen in der Liste auf Standard zurücksetzen? Weitere Namen bleiben erhalten. Gespeichert wird erst mit Speichern."
+      },
+      "Export": {
+        "Done": "Einstellungen nach {filename} exportiert. Nicht gespeicherte Auswahl in diesem Fenster ist enthalten."
+      },
+      "Import": {
+        "Title": "Einstellungen importieren",
+        "Content": "<em>{filename}</em> enthält {entries} Einträge für Priorität nach Name und {others} weitere Einstellungen. Jetzt importieren? Sie ersetzen deine aktuellen Einträge und Einstellungen, und nicht gespeicherte Änderungen in diesem Fenster gehen verloren.",
+        "Done": "Einstellungen aus {filename} importiert.",
+        "Invalid": "{filename} ist kein Einstellungsexport von Nik's Animation Dedupe.",
+        "NoPermission": "Du darfst die Welteinstellungen nicht ändern."
       }
     }
   }
