@@ -1,5 +1,8 @@
 # Nik's Animation Dedupe
 
+[![Latest Downloads](https://img.shields.io/github/downloads/nschoenwald/niks-animation-dedupe/latest/module.zip?label=latest%20downloads)](https://github.com/nschoenwald/niks-animation-dedupe/releases/latest)
+[![Total Downloads](https://img.shields.io/github/downloads/nschoenwald/niks-animation-dedupe/module.zip?label=total%20downloads)](https://github.com/nschoenwald/niks-animation-dedupe/releases)
+
 Use Automated Animations and Boss Loot FX together without seeing two animations for one action. When both would
 animate the same item, effect or condition, only the module you give priority plays (Boss Loot FX by default).
 Everything it doesn't animate still gets the other module's animation, so you can keep both setups complete.
