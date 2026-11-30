@@ -7,10 +7,10 @@
   "download": "https://github.com/nschoenwald/niks-animation-dedupe/releases/latest/download/module.zip",
   "bugs": "https://github.com/nschoenwald/niks-animation-dedupe/issues",
   "changelog": "https://github.com/nschoenwald/niks-animation-dedupe/blob/main/CHANGELOG.md",
-  "version": "14.5.0",
+  "version": "14.5.1",
   "compatibility": {
     "minimum": "14",
-    "verified": "14",
+    "verified": "14.371",
     "maximum": "14"
   },
   "authors": [

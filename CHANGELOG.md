@@ -2,6 +2,10 @@
 
 All notable changes to Nik's Animation Dedupe are documented in this file.
 
+## [14.5.1] - 2026-11-30
+### Changed
+- **Foundry 14.371**: Verified with Foundry 14.371. Nothing else changes.
+
 ## [14.5.0] - 2026-11-28
 ### Added
 - **Export and import settings**: Save this module's settings, including your *Priority by name* choices, to a file and load them again, for example in another world. Find it under *More* in the *Priority by name* window.
