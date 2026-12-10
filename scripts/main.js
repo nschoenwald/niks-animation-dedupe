@@ -99,7 +99,11 @@ Hooks.once('ready', async () => {
   Hooks.on('AutomatedAnimations-WorkflowStart', onWorkflowStart);
   wrapBlfx(blfx.BlfxMacroExecutor);
   fixLineLength(blfx.helpers);
-  game.modules.get(ID).api = { blfxWillAnimate, blfxWillAnimateEffect, aaWillAnimate, aaWillAnimateEffect, priorityFor, listDuplicates };
+  Hooks.on('sequencer.collectSpritesheetFiles', collectSpritesheetFiles);
+  game.modules.get(ID).api = {
+    blfxWillAnimate, blfxWillAnimateEffect, aaWillAnimate, aaWillAnimateEffect, priorityFor, listDuplicates,
+    persistentAnimationPaths,
+  };
   console.log(`${ID} | Ready.`);
 });
 
@@ -607,3 +611,155 @@ function singleMenuSearch(menu, rinsedName, trueName) {
   const entries = Array.isArray(menu) ? menu : Object.values(menu).flat();
   return allMenuSearch(sortAndFilterMenus({ menu: entries }), rinsedName, trueName);
 }
+
+/* -------------------------------------------- */
+/*  Background preparation (Nik's Sequencer)    */
+/* -------------------------------------------- */
+
+/*
+ * Nik's Sequencer prepares the GPU spritesheets of looping animations in quiet moments, so casting them doesn't stall
+ * the game. It asks other modules which files are worth preparing through the "sequencer.collectSpritesheetFiles"
+ * hook (on every client, when it builds its list). This adds the looping animations the characters' items would play,
+ * the ones this module lets play first. Plain Sequencer doesn't call the hook, so then nothing happens.
+ */
+
+// Higher is prepared first. Sequencer's own list of files the world played before uses 0 and below.
+const PREPARE_PRIORITY = { own: 30, party: 20, scene: 10 };
+// Most NPCs on the viewed scene whose animations are added
+const PREPARE_SCENE_ACTORS = 30;
+// BLFX triggers that can start a looping animation
+const BLFX_LOOP_TRIGGERS = ['createTemplate', 'afterItemUse', 'postUseActivity', 'afterActiveEffects', 'afterAttack', 'afterDamage'];
+// Database paths of looping BLFX files written into its spell macros, e.g. 'blfx.spell.template.circle.spirit_guardians.1.loop.color1'
+const BLFX_LOOP_PATH = /['"`](blfx\.[\w.-]*\.loop(?:\.[\w-]+)*)['"`]/g;
+
+function collectSpritesheetFiles(collector) {
+  if (!blfx) return;
+  collector.wait(addActorAnimations(collector));
+}
+
+/** The actors whose animations this client is likely to see, with their priority. */
+function actorsToPrepare() {
+  /** @type {Map<Actor, number>} */
+  const actors = new Map();
+  const set = (actor, priority) => {
+    if (actor && !(actors.get(actor) >= priority)) actors.set(actor, priority);
+  };
+  for (const actor of game.actors) {
+    if (!actor.hasPlayerOwner) continue;
+    const own = !game.user.isGM && actor.testUserPermission(game.user, 'OWNER');
+    set(actor, own ? PREPARE_PRIORITY.own : PREPARE_PRIORITY.party);
+  }
+  set(game.user.character, PREPARE_PRIORITY.own);
+  let npcs = 0;
+  for (const token of canvas.tokens?.placeables ?? []) {
+    if (npcs >= PREPARE_SCENE_ACTORS) break;
+    const actor = token.actor;
+    if (!actor || actor.hasPlayerOwner || actors.has(actor)) continue;
+    set(actor, PREPARE_PRIORITY.scene);
+    npcs++;
+  }
+  return actors;
+}
+
+async function addActorAnimations(collector) {
+  let count = 0;
+  for (const [actor, priority] of actorsToPrepare()) {
+    for (const item of actor.items) {
+      try {
+        for (const path of await persistentAnimationPaths(item)) collector.add(path, priority);
+      } catch (err) {
+        log('Could not read the looping animations of', item.name, err);
+      }
+      // Stay out of the way of the game while going through many items.
+      if (++count % 20 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+    }
+  }
+  log(`Looked for looping animations on ${count} items for background preparation.`);
+}
+
+/**
+ * The looping (persistent) animations this item would play, as Sequencer database paths or file paths, from the
+ * module that plays first for each activity. Both modules' when "Prevent double animations" is off.
+ * @param {Item} item
+ * @returns {Promise<Set<string>>}
+ */
+export async function persistentAnimationPaths(item) {
+  const paths = new Set();
+  if (!(item instanceof Item) || !blfx) return paths;
+  const dedupe = game.settings.get(ID, 'enabled');
+  const winner = priorityFor(item) ?? (blfxFirst() ? 'blfx' : 'aa');
+
+  const activities = item.system.activities?.contents ?? [];
+  for (const activity of activities.length ? activities : [null]) {
+    const fromBlfx = await blfxLoopPaths(item, activity);
+    const fromAA = aaLoopPaths(item, activity);
+    let use = [fromBlfx, fromAA];
+    if (dedupe) {
+      if (winner === 'blfx') use = (await blfxWillAnimate(item, activity, [...ITEM_TRIGGERS, 'afterActiveEffects'])) ? [fromBlfx] : [fromAA];
+      else use = aaMoments(item, activity).size ? [fromAA] : [fromBlfx];
+    }
+    for (const list of use) list.forEach(path => paths.add(path));
+  }
+
+  // Effects on the item that A-A animates while they last (its effect menu, usually looping on the token).
+  if (!aaOff() && !aaSetting('disableAEAnimations')) {
+    for (const effect of item.effects ?? []) {
+      const flags = item.flags?.[AA] ? aaFlags(item) : aaFlags(effect);
+      aaEntryLoopPaths(aaLookup(effect, null, { activeEffect: true, flags })).forEach(path => paths.add(path));
+    }
+  }
+  return paths;
+}
+
+/**
+ * BLFX's looping animations for this activity: ANIMATIONn with PERSISTn in the auto-recognition parameters, and
+ * the looping database paths in the code of spell macros that set their animations themselves (Spirit Guardians).
+ * @returns {Promise<string[]>}
+ */
+async function blfxLoopPaths(item, activity) {
+  const X = blfx.BlfxMacroExecutor;
+  if (!item.isEmbedded) return [];
+  if (X.isDnDVersion4() && !activity) return [];
+  const paths = new Set();
+  for (const trigger of BLFX_LOOP_TRIGGERS) {
+    if (!X.isAutoRecognitionEnabled(item, trigger, activity)) continue;
+    const ar = await X.getAutoRecognitionAnimation({ item, activity, trigger });
+    if (!(ar?.macro instanceof Function)) continue;
+    const params = ar.defaultParams ?? {};
+    for (const [key, value] of Object.entries(params)) {
+      const n = key.match(/^PERSIST(\d+)$/)?.[1];
+      const animation = n && value === true ? params[`ANIMATION${n}`] : null;
+      if (typeof animation === 'string') paths.add(animation);
+    }
+    for (const match of String(ar.macro).matchAll(BLFX_LOOP_PATH)) paths.add(match[1]);
+  }
+  return [...paths];
+}
+
+/** A-A's looping animations for this activity (or item), found the way A-A finds its animation. */
+function aaLoopPaths(item, activity) {
+  if (aaOff()) return [];
+  const areaTypes = Object.keys(CONFIG.DND5E?.areaTargetTypes ?? {});
+  const isTemplate = areaTypes.includes(activity?.target?.template?.type);
+  return aaEntryLoopPaths(aaLookup(item, activity, { isTemplate }));
+}
+
+/**
+ * The looping part of an A-A menu entry or item flags: auras, and primary animations set to persist through Sequencer
+ * (not as tiles, which Sequencer doesn't play).
+ * @param {object|false} entry
+ * @returns {string[]}
+ */
+function aaEntryLoopPaths(entry) {
+  if (!entry?.primary?.video) return [];
+  const options = entry.primary.options ?? {};
+  const isAura = entry.menu === 'aura' || entry.activeEffectType === 'aura';
+  const persists = options.persistent && !['overheadtile', 'groundtile'].includes(options.persistType);
+  if (!isAura && !persists) return [];
+  const { dbSection, menuType, animation, variant, color, enableCustom, customPath } = entry.primary.video;
+  if (enableCustom && customPath) return [customPath];
+  if (!dbSection || !menuType || !animation || !variant) return [];
+  const path = `autoanimations.${dbSection}.${menuType}.${animation}.${variant}`;
+  return [!color || color === 'random' ? path : `${path}.${color}`];
+}
+

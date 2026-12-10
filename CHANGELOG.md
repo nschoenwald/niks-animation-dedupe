@@ -2,6 +2,10 @@
 
 All notable changes to Nik's Animation Dedupe are documented in this file.
 
+## [14.6.0] - 2026-12-11
+### Added
+- **Prepared animations**: With Nik's Sequencer 4.3.2.n2 or later, the looping animations of your characters' spells and features (and those of the other player characters and the NPCs on the scene) are prepared in quiet moments, so casting *Spirit Guardians* or an aura doesn't stall slower computers. Only the animations of the module that plays first are prepared.
+
 ## [14.5.1] - 2026-11-30
 ### Changed
 - **Foundry 14.371**: Verified with Foundry 14.371. Nothing else changes.

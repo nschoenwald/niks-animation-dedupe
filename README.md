@@ -49,6 +49,20 @@ whether it animates the attack or the damage roll.
 Boss Loot FX animations that Automated Animations never plays, such as on saving throws or when damage is taken,
 always play.
 
+## Prepared animations (Nik's Sequencer)
+
+With [Nik's Sequencer](https://github.com/nschoenwald/niks-sequencer), looping animations are prepared for the GPU in
+quiet moments instead of the first time they are cast (its setting *Prepare Animations in the Background*). This
+module tells it which looping animations your table is likely to see, most important first:
+
+1. the spells and features of your own characters,
+2. those of the other player characters,
+3. those of the NPCs on the scene you are viewing.
+
+It adds the looping part only (for example the circling spirits of *Spirit Guardians*, *Aura of Vitality*, auras and
+effect animations that stay on a token), from the module that plays first for that item. With the original Sequencer
+nothing changes.
+
 ## How it works
 
 The module reads both modules' own animation lists and settings while you play, so new animations and changes to

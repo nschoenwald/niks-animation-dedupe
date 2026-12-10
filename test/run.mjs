@@ -365,6 +365,56 @@ for (const [name, got, want] of lineCases) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  Line length: ${name}: ${got.replace('blfx.spell.template.line.', '')}${ok ? '' : ` (expected ${want})`}`);
 }
 
+/* ---------------- looping animations for Nik's Sequencer ---------------- */
+
+{
+  const paths = game.modules.get('niks-animation-dedupe').api.persistentAnimationPaths;
+  const saved = ['priority', 'enabled', 'overrides'].map(k => [k, settings.get(`niks-animation-dedupe.${k}`)]);
+  settings.set('niks-animation-dedupe.priority', 'blfx').set('niks-animation-dedupe.enabled', true).set('niks-animation-dedupe.overrides', []);
+  settings.set('boss-loot-assets-premium.blfxAutoRecognition', true);
+  const radius = (type = 'utility') => activity(type, { target: { template: { type: 'radius' } } });
+  const spell = (name, identifier, act, extra = {}) => item({ name, type: 'spell', system: { identifier, activities: { contents: [act] } }, ...extra });
+  const check = async (name, it, want, unwanted = []) => {
+    const got = await paths(it);
+    const ok = want.every(p => got.has(p)) && !unwanted.some(p => got.has(p));
+    if (!ok) fail++;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  Looping animations: ${name}${ok ? '' : ` (got ${JSON.stringify([...got])})`}`);
+  };
+
+  // BLFX macro that sets its looping animation in code (good / evil variant)
+  await check('Spirit Guardians, BLFX macro code', spell('Spirit Guardians', 'spirit-guardians', radius()), [
+    'blfx.spell.template.circle.spirit_guardians.1.loop.color1', 'blfx.spell.template.circle.spirit_guardians.1.loop.color2',
+  ]);
+  // BLFX auto-rec parameters: ANIMATION3 with PERSIST3, not the one-shot ANIMATION1
+  await check('Aura of Vitality, BLFX PERSIST parameter', spell('Aura of Vitality', 'aura-of-vitality', radius('heal')),
+    ['blfx.spell.template.circle.emanating.aura10.loop.vitality1.color1'], ['blfx.spell.cast.light_flare.2.center.color1']);
+  {
+    const got = await paths(spell('Fireball', 'fireball', radius('save')));
+    if (got.size) fail++;
+    console.log(`${got.size ? 'FAIL' : 'PASS'}  Looping animations: Fireball has none${got.size ? ` (got ${JSON.stringify([...got])})` : ''}`);
+  }
+  // Unowned items: BLFX ignores them
+  const unownedSg = item({ name: 'Spirit Guardians', type: 'spell', system: { identifier: 'spirit-guardians', activities: { contents: [radius()] } } }, false);
+  await check('Unowned Spirit Guardians: nothing from BLFX', unownedSg, [], ['blfx.spell.template.circle.spirit_guardians.1.loop.color1']);
+
+  // A-A first: templatefx entry attached to the template (Global Menu "Inner Radiance")
+  settings.set('niks-animation-dedupe.priority', 'aa');
+  await check('A-A first: Inner Radiance template, attached to the template', spell('Inner Radiance', 'inner-radiance', radius()),
+    ['autoanimations.templatefx.circle.detectmagic.01.yellow']);
+  // A-A effect menu on an effect of the item (Global Menu "Abjuration Ward", persistent on the token)
+  const ward = item({ name: 'Arcane Ward', type: 'feat', system: { identifier: 'arcane-ward', activities: { contents: [] } }, effects: [effect({ name: 'Abjuration Ward' })] });
+  await check('A-A effect animation on an item effect', ward, ['autoanimations.static.shieldfx.energyfield.01.purple']);
+  // Duplicates: A-A first and A-A animates Spirit Guardians, so BLFX's loop isn't prepared
+  const sg = spell('Spirit Guardians', 'spirit-guardians', radius());
+  const aaHasSg = (await paths(sg)).has('blfx.spell.template.circle.spirit_guardians.1.loop.color1') === false;
+  console.log(`INFO  Looping animations: A-A first, Spirit Guardians: ${[...(await paths(sg))].join(', ') || 'nothing'}`);
+  settings.set('niks-animation-dedupe.enabled', false);
+  await check('Prevent double animations off: both modules', sg, ['blfx.spell.template.circle.spirit_guardians.1.loop.color1']);
+  if (!aaHasSg) console.log('INFO  (A-A has no Spirit Guardians entry in this Global Menu, so BLFX\'s loop stays)');
+
+  for (const [k, v] of saved) settings.set(`niks-animation-dedupe.${k}`, v);
+}
+
 /* ---------------- export / import ---------------- */
 
 {
