@@ -11,6 +11,7 @@
   --nad-row-hover: rgba(127, 127, 127, 0.08);
   --nad-blfx: #c46a2a;
   --nad-aa: #3f7fc4;
+  --nad-none: #b5443f;
   --nad-accent: var(--color-warm-2, #ee9b3a);
   min-width: 700px;
   min-height: 600px;
@@ -123,6 +124,20 @@
   flex: 0 0 13rem;
 }
 
+.nad-overrides-config .nad-single-toggle {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nad-overrides-config .nad-single-toggle input {
+  margin: 0;
+}
+
 .nad-overrides-config .nad-chips {
   display: flex;
   flex-wrap: wrap;
@@ -153,6 +168,10 @@
   box-shadow: none;
   font-size: var(--font-size-12, 0.8rem);
   line-height: 1.6;
+}
+
+.nad-overrides-config .nad-chip[hidden] {
+  display: none;
 }
 
 .nad-overrides-config .nad-chip:hover {
@@ -223,7 +242,7 @@
 .nad-overrides-config .nad-table-head,
 .nad-overrides-config .nad-row {
   display: grid;
-  grid-template-columns: minmax(11rem, 1.3fr) minmax(8rem, 1fr) minmax(9rem, 1fr) 14.5rem;
+  grid-template-columns: minmax(11rem, 1.3fr) minmax(8rem, 1fr) minmax(9rem, 1fr) 17.5rem;
   align-items: center;
   gap: 0.75rem;
   padding: 0.3rem 0.75rem;
@@ -305,6 +324,12 @@
   font-weight: 600;
 }
 
+/* The module that has no animation for a single-module row. */
+.nad-overrides-config .nad-missing {
+  color: var(--nad-muted);
+  cursor: help;
+}
+
 .nad-overrides-config .nad-key {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -348,10 +373,10 @@
 }
 
 /* Narrow window: drop the Boss Loot FX tags column (the Animates filter still finds them). */
-@container (max-width: 760px) {
+@container (max-width: 800px) {
   .nad-overrides-config .nad-table-head,
   .nad-overrides-config .nad-row {
-    grid-template-columns: minmax(9rem, 1.2fr) minmax(8rem, 1fr) 13rem;
+    grid-template-columns: minmax(9rem, 1.2fr) minmax(8rem, 1fr) 16.5rem;
   }
 
   .nad-overrides-config .nad-table-head > :nth-child(2),
@@ -360,11 +385,11 @@
   }
 }
 
-/* Default / BLFX / A-A switch */
+/* Default / BLFX / A-A / None switch */
 
 .nad-overrides-config .nad-segmented {
   display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr;
+  grid-template-columns: 1.3fr 1fr 1fr 1fr;
   border: 1px solid var(--nad-border);
   border-radius: var(--nad-radius);
   overflow: hidden;
@@ -425,6 +450,10 @@
 
 .nad-overrides-config .nad-seg-aa input:checked + span {
   background: color-mix(in srgb, var(--nad-aa) 35%, transparent);
+}
+
+.nad-overrides-config .nad-seg-none input:checked + span {
+  background: color-mix(in srgb, var(--nad-none) 35%, transparent);
 }
 
 /* Empty states */

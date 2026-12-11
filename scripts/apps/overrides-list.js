@@ -2,20 +2,33 @@
  * DOM helpers for the "Priority by name" window: filtering, bulk changes and reading the choices.
  * No Foundry APIs here, so they can be tested outside Foundry.
  *
- * List rows: `li.nad-row` with `data-key`, `data-categories` and `data-tags` (space separated), `data-search` (lower case)
- * and `data-saved` (saved choice: "", "blfx" or "aa"), holding three radios with a name unique to the row.
+ * List rows: `li.nad-row` with `data-key`, `data-source` ("both", "blfx" or "aa": which modules animate it),
+ * `data-categories` and `data-tags` (space separated), `data-search` (lower case) and `data-saved` (saved choice: "", "blfx", "aa" or "none"), holding four radios with a name unique to the row.
  * Free entries: `li.nad-override` with `[name="match"]` and `[name="priority"]`.
  */
 
-export const CHOICE_VALUES = ['', 'blfx', 'aa'];
+export const CHOICE_VALUES = ['', 'blfx', 'aa', 'none'];
 
-/** @typedef {{query: string, types: Set<string>, tags: Set<string>, show: "all"|"changed"|"default"|"blfx"|"aa"}} FilterState */
+/** Choices that are saved as an entry ("" is Default and isn't saved). */
+const isEntryChoice = value => value === 'blfx' || value === 'aa' || value === 'none';
 
-export const emptyFilter = () => ({ query: '', types: new Set(), tags: new Set(), show: 'all' });
+/**
+ * `single`: also list the animations only one module has. Not a filter: "Clear filters" keeps it, and the counts are
+ * of the rows it lets in.
+ * @typedef {{query: string, types: Set<string>, tags: Set<string>, show: "all"|"changed"|"default"|"blfx"|"aa"|"none",
+ *   single: boolean}} FilterState
+ */
+
+export const emptyFilter = ({ single = false } = {}) => ({ query: '', types: new Set(), tags: new Set(), show: 'all', single });
 
 export const isFiltered = state => Boolean(state.query.trim() || state.types.size || state.tags.size || state.show !== 'all');
 
 const rows = root => [...root.querySelectorAll('li.nad-row')];
+
+/** Is the row listed at all? Single-module rows only with the toggle on, or when they have a saved choice. */
+export function inScope(li, single) {
+  return single || (li.dataset.source ?? 'both') === 'both' || Boolean(li.dataset.saved);
+}
 
 export function rowValue(li) {
   return li.querySelector('input[type="radio"]:checked')?.value ?? '';
@@ -43,8 +56,13 @@ export function markRow(li) {
 export function applyFilter(root, state) {
   const query = state.query.trim().toLowerCase();
   let shown = 0;
-  const all = rows(root);
-  for (const li of all) {
+  let total = 0;
+  for (const li of rows(root)) {
+    if (!inScope(li, state.single)) {
+      li.hidden = true;
+      continue;
+    }
+    total++;
     const value = rowValue(li);
     const tags = (li.dataset.tags ?? '').split(' ');
     const categories = (li.dataset.categories ?? '').split(' ');
@@ -58,7 +76,7 @@ export function applyFilter(root, state) {
     li.hidden = !match;
     if (match) shown++;
   }
-  return { shown, total: all.length };
+  return { shown, total };
 }
 
 /** Set every row the filter shows to a choice. @returns {number} rows changed */
@@ -71,6 +89,19 @@ export function setShown(root, value) {
     changed++;
   }
   return changed;
+}
+
+/** Per type and animation tag: how many listed rows have it (for the chip counters). */
+export function chipCounts(root, single) {
+  const types = new Map();
+  const tags = new Map();
+  const add = (map, key) => key && map.set(key, (map.get(key) ?? 0) + 1);
+  for (const li of rows(root)) {
+    if (!inScope(li, single)) continue;
+    for (const c of (li.dataset.categories ?? '').split(' ')) add(types, c);
+    for (const t of (li.dataset.tags ?? '').split(' ')) add(tags, t);
+  }
+  return { types, tags };
 }
 
 /** Set every row (shown or not) to a choice. */
@@ -94,7 +125,7 @@ export function countRows(root) {
 export function readListChoices(root) {
   return rows(root)
     .map(li => ({ match: li.dataset.key, priority: rowValue(li) }))
-    .filter(o => o.match && (o.priority === 'blfx' || o.priority === 'aa'));
+    .filter(o => o.match && isEntryChoice(o.priority));
 }
 
 /** Free entries with a name, as override entries. */
@@ -104,7 +135,7 @@ export function readFreeEntries(root) {
       match: li.querySelector('[name="match"]')?.value.trim() ?? '',
       priority: li.querySelector('[name="priority"]')?.value,
     }))
-    .filter(o => o.match && (o.priority === 'blfx' || o.priority === 'aa'));
+    .filter(o => o.match && isEntryChoice(o.priority));
 }
 
 /** Everything the window would save. Free entries first: the first matching entry wins. */

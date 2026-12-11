@@ -11,10 +11,11 @@
  *   wrapped and return early whenever A-A will play. A-A has no lookup API, so its lookup
  *   (findAnimation.js handleItem + autorec/search.js) and its dnd5e hook rules are mirrored, reading
  *   A-A's live menus through AutomatedAnimations.AutorecManager.getAutorecEntries().
+ * - "Priority by name" entries set to None skip both: A-A is vetoed and BLFX returns early, whoever would animate.
  */
 
 import OverridesConfig from './apps/overrides-config.js';
-import { normalizeName } from './names.js';
+import { AA_ENTRY_PREFIX, normalizeName } from './names.js';
 
 const ID = 'niks-animation-dedupe';
 const BLFX = 'boss-loot-assets-premium';
@@ -110,13 +111,16 @@ Hooks.once('ready', async () => {
 
 const blfxFirst = () => game.settings.get(ID, 'priority') !== 'aa';
 
+/** Choices of a "Priority by name" entry: the module that plays, or neither. */
+const OVERRIDE_CHOICES = new Set(['blfx', 'aa', 'none']);
+
 /* -------------------------------------------- */
 /*  Per-name priority                           */
 /* -------------------------------------------- */
 
 function overrides() {
   const list = game.settings.get(ID, 'overrides');
-  return Array.isArray(list) ? list.filter(o => o?.match && (o.priority === 'blfx' || o.priority === 'aa')) : [];
+  return Array.isArray(list) ? list.filter(o => o?.match && OVERRIDE_CHOICES.has(o.priority)) : [];
 }
 
 
@@ -127,14 +131,30 @@ function nameKeys(doc) {
     .filter(v => typeof v === 'string' && v).map(normalizeName);
 }
 
+/** The label of the A-A Global Menu entry that animates this item or effect, as an override key ("aa:sword"). */
+function aaEntryKey(doc) {
+  try {
+    const found = doc instanceof ActiveEffect ? aaLookup(doc, null, { activeEffect: true })
+      : doc instanceof Item ? aaLookup(doc, null) : null;
+    return found?.label ? normalizeName(`${AA_ENTRY_PREFIX}${found.label}`) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Which module plays for these documents: the first override matching a document's name,
- * identifier or status (documents are checked in the order given), else the global setting.
+ * identifier or status, or ("aa:<label>") the A-A Global Menu entry that animates it
+ * (documents are checked in the order given), else the global setting.
+ * @returns {"blfx"|"aa"|"none"}  "none": neither plays.
  */
 export function priorityFor(...docs) {
   const list = overrides();
+  const byAAEntry = list.some(o => normalizeName(o.match).startsWith(AA_ENTRY_PREFIX));
   for (const doc of docs) {
     const keys = nameKeys(doc);
+    const entryKey = byAAEntry && doc ? aaEntryKey(doc) : null;
+    if (entryKey) keys.push(entryKey);
     const hit = keys.length && list.find(o => keys.includes(normalizeName(o.match)));
     if (hit) return hit.priority;
   }
@@ -197,22 +217,28 @@ function onWorkflowStart(data, animationData) {
     decide(data)
       .then(skip => {
         if (skip) data.stopWorkflow = true;
-        log(skip ? 'Skipping A-A (BLFX animates this):' : 'Allowing A-A:', data.item?.name, data);
+        const reason = skip === 'none' ? 'Skipping A-A (set to None):' : 'Skipping A-A (BLFX animates this):';
+        log(skip ? reason : 'Allowing A-A:', data.item?.name, data);
       })
       .catch(err => console.warn(`${ID} | Check failed, letting Automated Animations play.`, err))
   );
 }
 
+/** @returns {Promise<boolean|"none">} whether to skip A-A; "none" when set to None by name. */
 async function decide(data) {
   if (data.activeEffect) {
     const effect = data.item;
     const item = effect.parent instanceof Item ? effect.parent : await originItem(effect);
-    if (priorityFor(effect, item) === 'aa') return false;
+    const priority = priorityFor(effect, item);
+    if (priority === 'none') return 'none';
+    if (priority === 'aa') return false;
     return blfxWillAnimateEffect(effect);
   }
 
   const item = data.item;
-  if (priorityFor(item) === 'aa') return false;
+  const priority = priorityFor(item);
+  if (priority === 'none') return 'none';
+  if (priority === 'aa') return false;
   const activity = data.activity ?? null;
   const roll = data.rollAttackHook?.roll;
 
@@ -354,7 +380,12 @@ function wrapBlfx(X) {
       continue;
     }
     X[name] = async function (args = {}) {
-      if (game.settings.get(ID, 'enabled') && priorityFor(args.effect, args.item) === 'aa') {
+      const priority = game.settings.get(ID, 'enabled') ? priorityFor(args.effect, args.item) : null;
+      if (priority === 'none') {
+        log('Skipping BLFX (set to None):', args.item?.name ?? args.effect?.name, args.trigger ?? name, args);
+        return;
+      }
+      if (priority === 'aa') {
         try {
           if (aaWillAnimateForBlfx(name, args)) {
             log('Skipping BLFX (A-A animates this):', args.item?.name ?? args.effect?.name, args.trigger ?? name, args);
@@ -394,42 +425,75 @@ const sortTags = tags => [...new Set(tags)].filter(Boolean).sort((a, b) => TAG_O
  * A-A's name search runs on English names, as A-A does for English items.
  * One row per key: a key BLFX has in several categories (e.g. "web" as spell and feature) is one override anyway,
  * so its categories and tags are merged.
- * @returns {{key: string, name: string, category: string, categories: string[], aa: string, aaMenu: string,
- *   blfxTags: string[], aaTags: string[], tags: string[]}[]}
+ *
+ * With `single`, the animations only one module has are added: BLFX keys A-A finds no entry for (source "blfx"), and
+ * A-A Global Menu entries no BLFX key led to (source "aa", category "aa", key "aa:<label>": A-A matches item names
+ * that contain the label, so the override names the entry, see priorityFor).
+ * @param {{single?: boolean}} [options]
+ * @returns {{key: string, name: string, source: "both"|"blfx"|"aa", category: string, categories: string[],
+ *   aa: string, aaMenu: string, blfxTags: string[], aaTags: string[], tags: string[]}[]}
  */
-export function listDuplicates() {
+export function listDuplicates({ single = false } = {}) {
   const map = blfx?.animationMap?.dnd5e;
   const byKey = new Map();
+  const usedAA = new Set();
   const push = (key, category, blfxTags, found) => {
+    if (found?.label) usedAA.add(rinse(found.label));
+    else if (!single) return;
     const row = byKey.get(key);
     if (row) {
       if (!row.categories.includes(category)) row.categories.push(category);
       row.blfxTags = sortTags([...row.blfxTags, ...blfxTags]);
+      if (found?.label && row.source === 'blfx') Object.assign(row, { source: 'both', aa: found.label, aaMenu: found.menu ?? '', aaTags: sortTags([AA_TAG_OF_MENU[found.menu]]) });
       row.tags = sortTags([...row.blfxTags, ...row.aaTags]);
       return;
     }
-    const aaTags = sortTags([AA_TAG_OF_MENU[found.menu]]);
+    const aaTags = found?.label ? sortTags([AA_TAG_OF_MENU[found.menu]]) : [];
     blfxTags = sortTags(blfxTags);
     // A-A's spelling when it is the same name ("Arms of Hadar" rather than "Arms Of Hadar").
-    const name = rinse(found.label) === rinse(titleCase(key)) ? found.label : titleCase(key);
+    const name = found?.label && rinse(found.label) === rinse(titleCase(key)) ? found.label : titleCase(key);
     byKey.set(key, {
-      key, name, category, categories: [category], aa: found.label, aaMenu: found.menu ?? '',
-      blfxTags, aaTags, tags: sortTags([...blfxTags, ...aaTags]),
+      key, name, source: found?.label ? 'both' : 'blfx', category, categories: [category],
+      aa: found?.label ?? '', aaMenu: found?.menu ?? '', blfxTags, aaTags, tags: sortTags([...blfxTags, ...aaTags]),
     });
   };
   if (map) {
     for (const category of DUPLICATE_CATEGORIES) {
       for (const [key, triggers] of Object.entries(map[category] ?? {})) {
         const found = aaLookup({ name: titleCase(key) }, null, { flags: null });
-        if (found?.label) push(key, category, Object.keys(triggers ?? {}).map(t => BLFX_TAG_OF_TRIGGER[t]), found);
+        push(key, category, Object.keys(triggers ?? {}).map(t => BLFX_TAG_OF_TRIGGER[t]), found);
       }
     }
   }
   for (const key of BLFX_CONDITIONS) {
     const found = aaLookup({ name: titleCase(key) }, null, { activeEffect: true, flags: null });
-    if (found?.label) push(key, 'condition', ['effect'], found);
+    push(key, 'condition', ['effect'], found);
   }
-  return [...byKey.values()];
+  const rows = [...byKey.values()];
+  if (!single) return rows;
+
+  // A-A Global Menu entries no BLFX key led to. One row per label; an entry in several menus merges its tags.
+  const entries = { ...(globalThis.AutomatedAnimations?.AutorecManager?.getAutorecEntries?.() ?? {}) };
+  delete entries.version;
+  const aaOnly = new Map();
+  for (const [menu, list] of Object.entries(entries)) {
+    for (const entry of Array.isArray(list) ? list : []) {
+      const label = typeof entry?.label === 'string' ? entry.label.trim() : '';
+      if (!label || usedAA.has(rinse(label))) continue;
+      const key = `${AA_ENTRY_PREFIX}${label}`;
+      const row = aaOnly.get(normalizeName(key));
+      const tag = AA_TAG_OF_MENU[entry.menu ?? menu];
+      if (row) {
+        row.aaTags = row.tags = sortTags([...row.aaTags, tag]);
+        continue;
+      }
+      aaOnly.set(normalizeName(key), {
+        key, name: label, source: 'aa', category: 'aa', categories: ['aa'], aa: label, aaMenu: entry.menu ?? menu,
+        blfxTags: [], aaTags: sortTags([tag]), tags: sortTags([tag]),
+      });
+    }
+  }
+  return [...rows, ...aaOnly.values()];
 }
 
 /* -------------------------------------------- */
@@ -755,7 +819,8 @@ async function animationPaths(item) {
     const fromAA = aaPaths(item, activity);
     let use = [fromBlfx, fromAA];
     if (dedupe) {
-      if (winner === 'blfx') use = (await blfxWillAnimate(item, activity, [...ITEM_TRIGGERS, 'afterActiveEffects'])) ? [fromBlfx] : [fromAA];
+      if (winner === 'none') use = [];
+      else if (winner === 'blfx') use = (await blfxWillAnimate(item, activity, [...ITEM_TRIGGERS, 'afterActiveEffects'])) ? [fromBlfx] : [fromAA];
       else use = aaMoments(item, activity).size ? [fromAA] : [fromBlfx];
     }
     use.forEach(merge);
@@ -764,6 +829,7 @@ async function animationPaths(item) {
   // Effects on the item that A-A animates while they last (its effect menu, usually looping on the token).
   if (!aaOff() && !aaSetting('disableAEAnimations')) {
     for (const effect of item.effects ?? []) {
+      if (dedupe && priorityFor(effect, item) === 'none') continue;
       const flags = item.flags?.[AA] ? aaFlags(item) : aaFlags(effect);
       merge(aaEntryPaths(aaLookup(effect, null, { activeEffect: true, flags })));
     }

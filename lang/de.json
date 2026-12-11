@@ -13,7 +13,7 @@
       },
       "Overrides": {
         "Name": "Priorität nach Name",
-        "Hint": "Wähle für einzelne Animationen, welches Modul abspielt, abweichend von der Priorität. Hier lassen sich auch die Einstellungen des Moduls exportieren und importieren.",
+        "Hint": "Wähle für einzelne Animationen, welches Modul abspielt oder ob keines, abweichend von der Priorität. Hier lassen sich auch die Einstellungen des Moduls exportieren und importieren.",
         "Label": "Liste bearbeiten"
       },
       "MatchMode": {
@@ -34,15 +34,22 @@
         "Free": "Weitere Namen"
       },
       "List": {
-        "Hint": "Wähle für einzelne Animationen, welches Modul abspielt. Standard folgt der Priorität ({global}). Die Liste wird bei jedem Öffnen aus den automatischen Animationen von Boss Loot FX und deinem Automated-Animations-Global-Menu erstellt.",
+        "Hint": "Wähle für einzelne Animationen, welches Modul abspielt. Standard folgt der Priorität ({global}); Keines schaltet die Animation in beiden Modulen ab. Mit „Auch Animationen nur eines Moduls“ erscheint auch, was nur eines der Module animiert, um es abzuschalten. Die Liste wird bei jedem Öffnen aus den automatischen Animationen von Boss Loot FX und deinem Automated-Animations-Global-Menu erstellt.",
         "Search": "Nach Name, Bezeichner oder Automated-Animations-Eintrag suchen",
+        "Single": "Auch Animationen nur eines Moduls",
+        "SingleHint": "Listet auch die Boss-Loot-FX-Animationen ohne Eintrag im Automated-Animations-Global-Menu und die Einträge des Global Menu, für die Boss Loot FX keine Animation hat. Zeilen mit einer Auswahl erscheinen immer.",
+        "Only": {
+          "blfx": "Kein Eintrag im Automated-Animations-Global-Menu hat diesen Namen",
+          "aa": "Boss Loot FX hat für diesen Eintrag keine automatische Animation. Die Auswahl gilt für alles, was dieser Global-Menu-Eintrag animiert."
+        },
         "Show": "Anzeigen",
         "ShowOption": {
           "all": "Alle",
           "changed": "Vom Standard abweichend",
           "default": "Auf Standard",
           "blfx": "Boss Loot FX",
-          "aa": "Automated Animations"
+          "aa": "Automated Animations",
+          "none": "Keines"
         },
         "Type": "Art",
         "Animation": "Animiert",
@@ -62,7 +69,10 @@
         "Default": "Standard",
         "DefaultTooltip": "Folgt der Priorität: {global}",
         "Blfx": "BLFX",
-        "AA": "A-A"
+        "AA": "A-A",
+        "None": "Keines",
+        "NoneTooltip": "Keines der beiden Module animiert es",
+        "NoneLong": "Keines (keine Animation)"
       },
       "Type": {
         "spell": "Zauber",
@@ -71,7 +81,8 @@
         "consumable": "Verbrauchsgegenstand",
         "equipment": "Ausrüstung",
         "custom": "Boss-Loot-FX-Item",
-        "condition": "Zustand"
+        "condition": "Zustand",
+        "aa": "Automated-Animations-Eintrag"
       },
       "Tag": {
         "attack": "Angriff",

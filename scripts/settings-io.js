@@ -16,11 +16,14 @@ const VALID = {
   overrides: v => Array.isArray(v),
 };
 
+/** An override entry may also pick neither module. */
+const validOverridePriority = v => VALID.priority(v) || v === 'none';
+
 /** Keep only well-formed override entries ({match, priority}), trimmed. */
 export function cleanOverrides(list) {
   if (!Array.isArray(list)) return [];
   return list
-    .filter(o => o && typeof o.match === 'string' && o.match.trim() && VALID.priority(o.priority))
+    .filter(o => o && typeof o.match === 'string' && o.match.trim() && validOverridePriority(o.priority))
     .map(o => ({ match: o.match.trim(), priority: o.priority }));
 }
 

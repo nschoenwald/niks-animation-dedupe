@@ -303,6 +303,27 @@ report('By name, global BLFX: Witch Bolt effect matched via its item, A-A plays'
 // Duplicate list rows are saved with BLFX's key: base item for weapons.
 setOverrides([{ match: 'longsword', priority: 'aa' }]);
 report('By name, global BLFX: weapon matched by base item "longsword", A-A plays', await aaPlays(attack(longsword)), true);
+// None: neither module plays, whichever is first and whether or not the other would animate.
+for (const global of ['blfx', 'aa']) {
+  settings.set('niks-animation-dedupe.priority', global);
+  setOverrides([{ match: 'longsword', priority: 'none' }, { match: 'Antimatter Rifle', priority: 'none' }, { match: 'poisoned', priority: 'none' }]);
+  report(`By name None, global ${global}: A-A skipped for Longsword +1`, await aaPlays(attack(longsword)), false);
+  report(`By name None, global ${global}: A-A skipped for Antimatter Rifle (BLFX has nothing)`, await aaPlays(attack(rifle)), false);
+  report(`By name None, global ${global}: A-A skipped for Poisoned`, await aaPlays(ae(effect({ name: 'Vergiftet', statuses: ['poisoned'], parent: actor }))), false);
+  report(`By name None, global ${global}: Bless not listed, unaffected`, await aaPlays(use(bless)), global === 'aa' || !(await game.modules.get('niks-animation-dedupe').api.blfxWillAnimate(bless, bless.system.activities.contents[0], ['afterItemUse', 'postUseActivity'])));
+  for (const [name, entry, args] of [
+    ['Longsword +1 attack', 'callMacro', { item: longsword, activity: atk(), trigger: 'afterAttack' }],
+    ['Poisoned', 'callConditionMacro', { effect: effect({ name: 'Vergiftet', statuses: ['poisoned'], parent: actor }) }],
+  ]) {
+    const got = await blfxPlays(entry, args);
+    if (got) fail++;
+    console.log(`${got ? 'FAIL' : 'PASS'}  By name None, global ${global}: BLFX ${got ? 'plays' : 'skipped'} for ${name}`);
+  }
+}
+settings.set('niks-animation-dedupe.enabled', false);
+report('By name None, Prevent double animations off: A-A plays', await aaPlays(attack(longsword)), true);
+settings.set('niks-animation-dedupe.enabled', true);
+settings.set('niks-animation-dedupe.priority', 'blfx');
 setOverrides([]);
 
 /* ---------------- duplicate list ---------------- */
@@ -329,9 +350,55 @@ setOverrides([]);
   const spelled = list.find(r => r.key === 'arms-of-hadar')?.name;
   if (spelled && spelled !== 'Arms of Hadar') fail++;
   console.log(`${!spelled || spelled === 'Arms of Hadar' ? 'PASS' : 'FAIL'}  Duplicate list: A-A spelling used for the name (${spelled})`);
-  const ok = list.length > 100 && list.every(r => r.key && r.name && r.aa && r.category);
+  const ok = list.length > 100 && list.every(r => r.key && r.name && r.aa && r.category && r.source === 'both');
   if (!ok) fail++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  Duplicate list: ${list.length} rows, all with key, name, A-A entry and type`);
+
+  // With single-module rows.
+  const all = game.modules.get('niks-animation-dedupe').api.listDuplicates({ single: true });
+  const bySource = s => all.filter(r => r.source === s);
+  const both = bySource('both'), blfxOnly = bySource('blfx'), aaOnly = bySource('aa');
+  const same = both.length === list.length;
+  const shapes = blfxOnly.every(r => !r.aa && r.blfxTags && r.category !== 'aa') && aaOnly.every(r => r.key.startsWith('aa:') && r.category === 'aa' && r.aa && !r.blfxTags.length);
+  const keys = new Set(all.map(r => r.key)).size === all.length;
+  const deafened = blfxOnly.some(r => r.category === 'condition' && r.key === 'deafened');
+  const noOverlap = !aaOnly.some(r => both.some(b => b.aa.replace(/\s+/g, '').toLowerCase() === r.aa.replace(/\s+/g, '').toLowerCase()));
+  for (const [name, cond] of [
+    [`single: same ${both.length} rows for both, plus ${blfxOnly.length} BLFX only and ${aaOnly.length} A-A only`, same && blfxOnly.length > 0 && aaOnly.length > 0],
+    ['single: row shapes (BLFX only without A-A entry, A-A only keyed "aa:<label>")', shapes],
+    ['single: keys unique', keys],
+    ['single: Deafened listed as BLFX only', deafened],
+    ['single: A-A only rows are entries no BLFX row uses', noOverlap],
+  ]) {
+    if (!cond) fail++;
+    console.log(`${cond ? 'PASS' : 'FAIL'}  Duplicate list: ${name}`);
+  }
+  globalThis.__aaOnlyRow = aaOnly.find(r => ['melee', 'range', 'ontoken'].includes(r.aaMenu));
+}
+
+/* ---------------- A-A entry keys ("aa:<label>") ---------------- */
+
+{
+  const row = globalThis.__aaOnlyRow;
+  const api = game.modules.get('niks-animation-dedupe').api;
+  const names = await import('../scripts/names.js');
+  const norm = names.normalizeName('AA: Magic  Missile') === 'aa:magic-missile' && names.normalizeName('aa:magic-missile') === 'aa:magic-missile' && names.normalizeName('Witch Bolt') === 'witch-bolt';
+  if (!norm) fail++;
+  console.log(`${norm ? 'PASS' : 'FAIL'}  A-A entry key: "AA: Magic  Missile" and "aa:magic-missile" compare equal`);
+  if (row) {
+    const thing = item({ name: row.aa, type: 'feat', system: { identifier: 'something-else' } });
+    settings.set('niks-animation-dedupe.overrides', [{ match: row.key, priority: 'none' }]);
+    const p = api.priorityFor(thing);
+    report(`A-A entry key: "${row.key}" set to None, A-A skipped for an item it animates`, await aaPlays(use(thing)), false);
+    const other = api.priorityFor(longsword);
+    const ok = p === 'none' && other === settings.get('niks-animation-dedupe.priority');
+    if (!ok) fail++;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  A-A entry key: matches that item only (${p}, Longsword +1: ${other})`);
+    settings.set('niks-animation-dedupe.overrides', []);
+  } else {
+    fail++;
+    console.log('FAIL  A-A entry key: no A-A only melee / ranged / on-token entry to test with');
+  }
 }
 
 /* ---------------- BLFX line length fix ---------------- */
@@ -478,6 +545,8 @@ for (const [name, got, want] of lineCases) {
   check('round trip', JSON.stringify(io.readImport(JSON.parse(JSON.stringify(exp)))) === JSON.stringify(mod.settings));
   const mixed = io.readImport({ format: 2, modules: { 'niks-animation-dedupe': { settings: { enabled: 'yes', priority: 'blfx', matchMode: 'other', overrides: [{ match: 'x', priority: 'nope' }, null, { match: 'Bless', priority: 'aa' }] } }, 'niks-foundry-tweaks': { settings: { a: 1 } } } });
   check('import drops invalid values', JSON.stringify(mixed) === '{"priority":"blfx","overrides":[{"match":"Bless","priority":"aa"}]}', JSON.stringify(mixed));
+  const none = io.readImport({ format: 2, modules: { 'niks-animation-dedupe': { settings: { priority: 'none', overrides: [{ match: 'Fireball', priority: 'none' }] } } } });
+  check('None kept for entries, not for the global priority', JSON.stringify(none) === '{"overrides":[{"match":"Fireball","priority":"none"}]}', JSON.stringify(none));
   check('import rejects other files', io.readImport({ format: 2, modules: { 'niks-foundry-tweaks': { settings: {} } } }) === null && io.readImport({ module: 'x' }) === null && io.readImport(null) === null);
 }
 

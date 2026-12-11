@@ -1,12 +1,14 @@
 import { normalizeName } from '../names.js';
 import { MODULE_ID as ID, EXPORTED_KEYS, buildExport, exportFilename, readImport } from '../settings-io.js';
 import {
-  applyFilter, countRows, emptyFilter, isFiltered, markRow, readOverrides, setAll, setShown,
+  applyFilter, chipCounts, countRows, emptyFilter, isFiltered, markRow, readOverrides, setAll, setShown,
 } from './overrides-list.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 const CHOICES = { blfx: 'NAD.Settings.Priority.Blfx', aa: 'NAD.Settings.Priority.AA' };
+/** Choices of a single entry: the global ones plus None (neither module plays). */
+const ENTRY_CHOICES = { ...CHOICES, none: 'NAD.Overrides.Choice.NoneLong' };
 
 const TYPES = {
   spell: 'fa-solid fa-wand-sparkles',
@@ -16,6 +18,7 @@ const TYPES = {
   equipment: 'fa-solid fa-shield-halved',
   custom: 'fa-solid fa-gem',
   condition: 'fa-solid fa-person-rays',
+  aa: 'fa-solid fa-film',
 };
 
 const TAGS = {
@@ -29,13 +32,14 @@ const TAGS = {
   preset: 'fa-solid fa-wand-magic-sparkles',
 };
 
-const SHOW = ['all', 'changed', 'default', 'blfx', 'aa'];
+const SHOW = ['all', 'changed', 'default', 'blfx', 'aa', 'none'];
 
 /**
  * "Priority by name": which module plays for single animations, overriding the global Priority setting.
  * - Tab "Animations both modules have": rows from the module API's listDuplicates() (built in the world from BLFX's
- *   animation list and A-A's live Global Menu), each Default / BLFX / A-A, with search, type and animation filters,
- *   a choice filter and "set shown to".
+ *   animation list and A-A's live Global Menu), each Default / BLFX / A-A / None, with search, type and animation filters,
+ *   a choice filter and "set shown to". None: neither module plays it. A toggle adds the animations only one module
+ *   has (listDuplicates({ single: true }): BLFX keys without an A-A entry, A-A entries as "aa:<label>").
  * - Tab "Other names": free entries for anything the list doesn't cover.
  * - Footer: export / import of this module's settings (Nik's Tweaks format), set all to default, save.
  * Both tabs save to the one `overrides` setting as {match, priority}; list rows only when not Default.
@@ -83,11 +87,11 @@ export default class OverridesConfig extends HandlebarsApplicationMixin(Applicat
     const loc = key => game.i18n.localize(key);
     const global = game.settings.get(ID, 'priority');
     const globalLabel = loc(CHOICES[global] ?? CHOICES.blfx);
-    const stored = (game.settings.get(ID, 'overrides') ?? []).filter(o => o?.match && o.priority in CHOICES);
+    const stored = (game.settings.get(ID, 'overrides') ?? []).filter(o => o?.match && o.priority in ENTRY_CHOICES);
 
     let duplicates = [];
     try {
-      duplicates = game.modules.get(ID).api?.listDuplicates?.() ?? [];
+      duplicates = game.modules.get(ID).api?.listDuplicates?.({ single: true }) ?? [];
     } catch (err) {
       console.warn(`${ID} | Could not list the animations both modules have.`, err);
     }
@@ -101,6 +105,7 @@ export default class OverridesConfig extends HandlebarsApplicationMixin(Applicat
       { value: '', cls: 'default', label: loc('NAD.Overrides.Choice.Default'), tooltip: game.i18n.format('NAD.Overrides.Choice.DefaultTooltip', { global: globalLabel }) },
       { value: 'blfx', cls: 'blfx', label: loc('NAD.Overrides.Choice.Blfx'), tooltip: loc(CHOICES.blfx) },
       { value: 'aa', cls: 'aa', label: loc('NAD.Overrides.Choice.AA'), tooltip: loc(CHOICES.aa) },
+      { value: 'none', cls: 'none', label: loc('NAD.Overrides.Choice.None'), tooltip: loc('NAD.Overrides.Choice.NoneTooltip') },
     ];
     const typeOrder = Object.keys(TYPES);
 
@@ -111,8 +116,12 @@ export default class OverridesConfig extends HandlebarsApplicationMixin(Applicat
         const categoryLabel = categories.map(typeLabel).join(', ');
         const blfxTags = (d.blfxTags ?? []).map(tagLabel);
         const aaTag = d.aaMenu ? loc(`NAD.Overrides.AAMenu.${d.aaMenu}`) : '';
+        const source = d.source ?? 'both';
         return {
           ...d,
+          source,
+          single: source !== 'both',
+          sourceHint: source === 'both' ? '' : loc(`NAD.Overrides.List.Only.${source}`),
           priority,
           categoryLabel,
           icon: TYPES[d.category] ?? 'fa-solid fa-circle',
@@ -133,6 +142,7 @@ export default class OverridesConfig extends HandlebarsApplicationMixin(Applicat
       tab: this.#tab,
       globalLabel,
       duplicates: rows,
+      hasSingle: rows.some(r => r.single),
       showOptions: SHOW.map(value => ({ value, label: loc(`NAD.Overrides.List.ShowOption.${value}`) })),
       typeFilters: Object.entries(TYPES)
         .map(([value, icon]) => ({ value, icon, label: typeLabel(value), count: count(r => (r.categories ?? [r.category]).includes(value)) }))
@@ -145,7 +155,7 @@ export default class OverridesConfig extends HandlebarsApplicationMixin(Applicat
         .filter(f => f.count),
       choiceLabels,
       rows: stored.filter(o => !listKeys.has(normalizeName(o.match))).map(o => ({ match: o.match, priority: o.priority })),
-      choices: CHOICES,
+      choices: ENTRY_CHOICES,
       // A new free entry starts with the module the global setting doesn't pick.
       newPriority: global === 'aa' ? 'blfx' : 'aa',
     };
@@ -165,6 +175,9 @@ export default class OverridesConfig extends HandlebarsApplicationMixin(Applicat
       const target = event.target;
       if (target.matches('.nad-show')) {
         this.#filter.show = target.value;
+        this.#refresh();
+      } else if (target.matches('.nad-single')) {
+        this.#filter.single = target.checked;
         this.#refresh();
       } else if (target.matches('.nad-row input[type="radio"]')) {
         markRow(target.closest('.nad-row'));
@@ -193,6 +206,8 @@ export default class OverridesConfig extends HandlebarsApplicationMixin(Applicat
     if (search) search.value = this.#filter.query;
     const show = this.element.querySelector('.nad-show');
     if (show) show.value = this.#filter.show;
+    const single = this.element.querySelector('.nad-single');
+    if (single) single.checked = this.#filter.single;
     for (const chip of this.element.querySelectorAll('.nad-chip')) {
       chip.setAttribute('aria-pressed', String(this.#filter[chip.dataset.group].has(chip.dataset.value)));
     }
@@ -204,6 +219,15 @@ export default class OverridesConfig extends HandlebarsApplicationMixin(Applicat
     const list = this.element.querySelector('[data-panel="list"]');
     if (!list) return;
     const { shown, total } = applyFilter(list, this.#filter);
+    const listCount = this.element.querySelector('.nad-list-count');
+    if (listCount) listCount.textContent = String(total);
+    const counts = chipCounts(list, this.#filter.single);
+    for (const chip of list.querySelectorAll('.nad-chip')) {
+      const n = counts[chip.dataset.group].get(chip.dataset.value) ?? 0;
+      chip.querySelector('.nad-chip-count').textContent = String(n);
+      // A chip that is on stays, so it can be turned off again.
+      chip.hidden = !n && chip.getAttribute('aria-pressed') !== 'true';
+    }
     const showing = list.querySelector('.nad-showing');
     if (showing) showing.textContent = game.i18n.format('NAD.Overrides.List.Showing', { shown, total });
     const empty = list.querySelector('.nad-table .nad-empty');
@@ -264,7 +288,7 @@ export default class OverridesConfig extends HandlebarsApplicationMixin(Applicat
   }
 
   static #onClearFilters() {
-    this.#filter = emptyFilter();
+    this.#filter = emptyFilter({ single: this.#filter.single });
     const search = this.element.querySelector('.nad-filter');
     if (search) search.value = '';
     const show = this.element.querySelector('.nad-show');

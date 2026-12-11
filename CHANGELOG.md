@@ -2,6 +2,11 @@
 
 All notable changes to Nik's Animation Dedupe are documented in this file.
 
+## [14.8.0] - 2026-12-11
+### Added
+- **Priority by name**: A new choice, *None*, turns an animation off in both Automated Animations and Boss Loot FX. It is available for every row of *Animations both modules have*, in *Set all shown to* and the *Show* filter, and for entries under *Other names* (for example to silence a condition animation). It only works while *Prevent double animations* is on.
+- **Priority by name**: *Include single-module animations* also lists the animations only one module has: Boss Loot FX animations without an Automated Animations Global Menu entry, and Global Menu entries Boss Loot FX has no animation for. Set them to *None* to turn them off. A Global Menu entry's choice applies to everything that entry animates. Rows you have set are always listed.
+
 ## [14.7.0] - 2026-12-11
 ### Added
 - **Prepared animations**: With Nik's Sequencer 4.3.2.n6 or later, the one-shot animations of the player characters' spells and attacks (casts, projectiles, explosions, impacts) are prepared as well, after the looping ones. Prepared animations play without the computer decoding a video, so big fights stutter less on slower computers. Animations with many variants are left out to keep the browser's storage use small.

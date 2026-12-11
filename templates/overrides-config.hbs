@@ -2,7 +2,7 @@
     <nav class="nad-tabs" role="tablist" aria-label="{{localize "NAD.Overrides.Title"}}">
         <button type="button" role="tab" class="nad-tab {{#if (eq tab "list")}}active{{/if}}" data-action="tab" data-tab="list" aria-selected="{{#if (eq tab "list")}}true{{else}}false{{/if}}" aria-controls="{{rootId}}-list">
             <i class="fa-solid fa-layer-group" inert></i> {{localize "NAD.Overrides.Tabs.List"}}
-            <span class="nad-badge">{{duplicates.length}}</span>
+            <span class="nad-badge nad-list-count">{{duplicates.length}}</span>
         </button>
         <button type="button" role="tab" class="nad-tab {{#if (eq tab "free")}}active{{/if}}" data-action="tab" data-tab="free" aria-selected="{{#if (eq tab "free")}}true{{else}}false{{/if}}" aria-controls="{{rootId}}-free">
             <i class="fa-solid fa-pen-to-square" inert></i> {{localize "NAD.Overrides.Tabs.Free"}}
@@ -21,12 +21,18 @@
             <select class="nad-show" aria-label="{{localize "NAD.Overrides.List.Show"}}">
                 {{#each showOptions}}<option value="{{value}}">{{label}}</option>{{/each}}
             </select>
+            {{#if hasSingle}}
+            <label class="nad-single-toggle" data-tooltip="{{localize "NAD.Overrides.List.SingleHint"}}">
+                <input type="checkbox" class="nad-single">
+                {{localize "NAD.Overrides.List.Single"}}
+            </label>
+            {{/if}}
         </div>
 
         <div class="nad-chips" role="group" aria-label="{{localize "NAD.Overrides.List.Type"}}">
             <span class="nad-chips-label">{{localize "NAD.Overrides.List.Type"}}</span>
             {{#each typeFilters}}
-            <button type="button" class="nad-chip" data-action="chip" data-group="types" data-value="{{value}}" aria-pressed="false">
+            <button type="button" class="nad-chip" data-action="chip" data-group="types" data-value="{{value}}" aria-pressed="false" {{#unless count}}hidden{{/unless}}>
                 <i class="{{icon}}" inert></i> {{label}} <span class="nad-chip-count">{{count}}</span>
             </button>
             {{/each}}
@@ -34,7 +40,7 @@
         <div class="nad-chips" role="group" aria-label="{{localize "NAD.Overrides.List.Animation"}}">
             <span class="nad-chips-label">{{localize "NAD.Overrides.List.Animation"}}</span>
             {{#each tagFilters}}
-            <button type="button" class="nad-chip" data-action="chip" data-group="tags" data-value="{{value}}" aria-pressed="false" data-tooltip="{{hint}}">
+            <button type="button" class="nad-chip" data-action="chip" data-group="tags" data-value="{{value}}" aria-pressed="false" data-tooltip="{{hint}}" {{#unless count}}hidden{{/unless}}>
                 <i class="{{icon}}" inert></i> {{label}} <span class="nad-chip-count">{{count}}</span>
             </button>
             {{/each}}
@@ -60,7 +66,7 @@
             </div>
             <ol class="nad-list">
                 {{#each duplicates}}
-                <li class="nad-row {{#if priority}}nad-set{{/if}}" data-key="{{key}}" data-categories="{{categoriesAttr}}" data-tags="{{tagsAttr}}" data-search="{{search}}" data-saved="{{priority}}">
+                <li class="nad-row {{#if priority}}nad-set{{/if}} {{#if single}}nad-row-single{{/if}}" data-key="{{key}}" data-source="{{source}}" data-categories="{{categoriesAttr}}" data-tags="{{tagsAttr}}" data-search="{{search}}" data-saved="{{priority}}">
                     <div class="nad-cell-name">
                         <i class="{{icon}} nad-type-icon" data-tooltip="{{categoryLabel}}" aria-label="{{categoryLabel}}"></i>
                         <div class="nad-name-wrap">
@@ -69,10 +75,11 @@
                         </div>
                     </div>
                     <div class="nad-cell-tags">
+                        {{#if (eq source "aa")}}<span class="nad-missing" data-tooltip="{{sourceHint}}">—</span>{{/if}}
                         {{#each blfxTags}}<span class="nad-tag">{{this}}</span>{{/each}}
                     </div>
                     <div class="nad-cell-aa">
-                        <span class="nad-aa-label" data-tooltip="{{aa}}">{{aa}}</span>
+                        {{#if aa}}<span class="nad-aa-label" data-tooltip="{{aa}}">{{aa}}</span>{{else}}<span class="nad-missing" data-tooltip="{{sourceHint}}">—</span>{{/if}}
                         {{#if aaTag}}<span class="nad-tag">{{aaTag}}</span>{{/if}}
                     </div>
                     <div class="nad-segmented" role="radiogroup" aria-label="{{localize "NAD.Overrides.List.PlaysFor" name=name}}">

@@ -13,7 +13,7 @@
       },
       "Overrides": {
         "Name": "Priority by name",
-        "Hint": "Pick the module that plays for single animations, overriding Priority for them. Also exports and imports this module's settings.",
+        "Hint": "Pick the module that plays for single animations, or none, overriding Priority for them. Also exports and imports this module's settings.",
         "Label": "Edit list"
       },
       "MatchMode": {
@@ -34,15 +34,22 @@
         "Free": "Other names"
       },
       "List": {
-        "Hint": "Pick the module that plays for single animations. Default follows Priority ({global}). The list is built from Boss Loot FX's automatic animations and your Automated Animations Global Menu each time this window opens.",
+        "Hint": "Pick the module that plays for single animations. Default follows Priority ({global}); None turns the animation off in both modules. Include single-module animations also lists what only one of them animates, to turn it off. The list is built from Boss Loot FX's automatic animations and your Automated Animations Global Menu each time this window opens.",
         "Search": "Search by name, identifier or Automated Animations entry",
         "Show": "Show",
+        "Single": "Include single-module animations",
+        "SingleHint": "Also list the Boss Loot FX animations without an Automated Animations Global Menu entry, and the Global Menu entries Boss Loot FX has no animation for. Rows you have set are always listed.",
+        "Only": {
+          "blfx": "No Automated Animations Global Menu entry has this name",
+          "aa": "Boss Loot FX has no automatic animation for this entry. The choice applies to everything this Global Menu entry animates."
+        },
         "ShowOption": {
           "all": "All",
           "changed": "Changed from default",
           "default": "On default",
           "blfx": "Boss Loot FX",
-          "aa": "Automated Animations"
+          "aa": "Automated Animations",
+          "none": "None"
         },
         "Type": "Type",
         "Animation": "Animates",
@@ -62,7 +69,10 @@
         "Default": "Default",
         "DefaultTooltip": "Follows Priority: {global}",
         "Blfx": "BLFX",
-        "AA": "A-A"
+        "AA": "A-A",
+        "None": "None",
+        "NoneTooltip": "Neither module animates it",
+        "NoneLong": "None (no animation)"
       },
       "Type": {
         "spell": "Spell",
@@ -71,7 +81,8 @@
         "consumable": "Consumable",
         "equipment": "Equipment",
         "custom": "Boss Loot FX item",
-        "condition": "Condition"
+        "condition": "Condition",
+        "aa": "Automated Animations entry"
       },
       "Tag": {
         "attack": "Attack",
