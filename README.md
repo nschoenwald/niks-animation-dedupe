@@ -51,17 +51,21 @@ always play.
 
 ## Prepared animations (Nik's Sequencer)
 
-With [Nik's Sequencer](https://github.com/nschoenwald/niks-sequencer), looping animations are prepared for the GPU in
-quiet moments instead of the first time they are cast (its setting *Prepare Animations in the Background*). This
-module tells it which looping animations your table is likely to see, most important first:
+With [Nik's Sequencer](https://github.com/nschoenwald/niks-sequencer), animations are prepared for the GPU in quiet
+moments (its setting *Prepare Animations in the Background*). A prepared animation plays without the computer decoding
+its video, which helps slower computers most when several effects fire at once. This module tells it which animations
+your table is likely to see, from the module that plays first for each item, most important first:
 
-1. the spells and features of your own characters,
+1. the looping animations of your own characters' spells and features (for example the circling spirits of
+   *Spirit Guardians*, *Aura of Vitality*, auras and effect animations that stay on a token),
 2. those of the other player characters,
-3. those of the NPCs on the scene you are viewing.
+3. those of the NPCs on the scene you are viewing,
+4. the one-shot animations of your own characters (casts, projectiles, explosions and impacts, such as *Fireball*),
+5. those of the other player characters.
 
-It adds the looping part only (for example the circling spirits of *Spirit Guardians*, *Aura of Vitality*, auras and
-effect animations that stay on a token), from the module that plays first for that item. With the original Sequencer
-nothing changes.
+One-shot animations are limited to 60 files, and an animation with many variants (a random colour, or a ranged
+attack in every length) is left out, since each prepared file takes a few MB of the browser's storage. With the
+original Sequencer nothing changes.
 
 ## How it works
 

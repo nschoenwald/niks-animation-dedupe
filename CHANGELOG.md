@@ -2,6 +2,11 @@
 
 All notable changes to Nik's Animation Dedupe are documented in this file.
 
+## [14.7.0] - 2026-12-11
+### Added
+- **Prepared animations**: With Nik's Sequencer 4.3.2.n6 or later, the one-shot animations of the player characters' spells and attacks (casts, projectiles, explosions, impacts) are prepared as well, after the looping ones. Prepared animations play without the computer decoding a video, so big fights stutter less on slower computers. Animations with many variants are left out to keep the browser's storage use small.
+- **Prepared animations**: Automated Animations' "projectile to template" presets (such as *Fireball*) and teleportation presets are now recognised.
+
 ## [14.6.0] - 2026-12-11
 ### Added
 - **Prepared animations**: With Nik's Sequencer 4.3.2.n2 or later, the looping animations of your characters' spells and features (and those of the other player characters and the NPCs on the scene) are prepared in quiet moments, so casting *Spirit Guardians* or an aura doesn't stall slower computers. Only the animations of the module that plays first are prepared.

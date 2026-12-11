@@ -103,6 +103,7 @@ Hooks.once('ready', async () => {
   game.modules.get(ID).api = {
     blfxWillAnimate, blfxWillAnimateEffect, aaWillAnimate, aaWillAnimateEffect, priorityFor, listDuplicates,
     persistentAnimationPaths,
+    oneShotAnimationPaths,
   };
   console.log(`${ID} | Ready.`);
 });
@@ -617,27 +618,36 @@ function singleMenuSearch(menu, rinsedName, trueName) {
 /* -------------------------------------------- */
 
 /*
- * Nik's Sequencer prepares the GPU spritesheets of looping animations in quiet moments, so casting them doesn't stall
- * the game. It asks other modules which files are worth preparing through the "sequencer.collectSpritesheetFiles"
- * hook (on every client, when it builds its list). This adds the looping animations the characters' items would play,
- * the ones this module lets play first. Plain Sequencer doesn't call the hook, so then nothing happens.
+ * Nik's Sequencer prepares GPU spritesheets of animations in quiet moments, so playing them costs almost no CPU. It asks
+ * other modules which files are worth preparing through the "sequencer.collectSpritesheetFiles" hook (on every client,
+ * when it builds its list). This adds the animations the characters' items would play, from the module that plays
+ * first: looping ones (converted on first use anyway, so preparing them avoids the stall) and, for player characters,
+ * one-shot ones (Sequencer only uses a spritesheet for those once it is prepared). Plain Sequencer doesn't call the
+ * hook, so then nothing happens.
  */
 
-// Higher is prepared first. Sequencer's own list of files the world played before uses 0 and below.
-const PREPARE_PRIORITY = { own: 30, party: 20, scene: 10 };
-// Most NPCs on the viewed scene whose animations are added
+// Higher is prepared first. Sequencer's own list of looping files the world played before uses 0 and below.
+const PREPARE_PRIORITY = { own: 30, party: 20, scene: 10, oneShotOwn: 5, oneShotParty: 3 };
+// Most NPCs on the viewed scene whose looping animations are added (their one-shots aren't)
 const PREPARE_SCENE_ACTORS = 30;
-// BLFX triggers that can start a looping animation
-const BLFX_LOOP_TRIGGERS = ['createTemplate', 'afterItemUse', 'postUseActivity', 'afterActiveEffects', 'afterAttack', 'afterDamage'];
-// Database paths of looping BLFX files written into its spell macros, e.g. 'blfx.spell.template.circle.spirit_guardians.1.loop.color1'
-const BLFX_LOOP_PATH = /['"`](blfx\.[\w.-]*\.loop(?:\.[\w-]+)*)['"`]/g;
+// One-shot animations: each prepared file takes a few MB of browser storage, so their number is capped.
+const ONE_SHOT_FILE_LIMIT = 60;
+// A path that stands for more files than this (all colours, every distance) is skipped for one-shots.
+const ONE_SHOT_FILES_PER_PATH = 8;
+// BLFX triggers that can start an animation
+const BLFX_TRIGGERS = ['createTemplate', 'afterItemUse', 'postUseActivity', 'afterActiveEffects', 'afterAttack', 'afterDamage'];
+// Database paths of BLFX files written into its spell macros, e.g. 'blfx.spell.template.circle.spirit_guardians.1.loop.color1'
+const BLFX_PATH = /['"`](blfx\.[\w-]+(?:\.[\w-]+)+)['"`]/g;
+// BLFX parameters can name sounds as well; Sequencer only makes spritesheets from videos.
+const isBlfxSound = path => path.startsWith('blfx.sound.');
+const isLoopPath = path => /\.loop(\.|$)/.test(path);
 
 function collectSpritesheetFiles(collector) {
   if (!blfx) return;
   collector.wait(addActorAnimations(collector));
 }
 
-/** The actors whose animations this client is likely to see, with their priority. */
+/** The actors whose animations this client is likely to see, with their priority, highest first. */
 function actorsToPrepare() {
   /** @type {Map<Actor, number>} */
   const actors = new Map();
@@ -658,23 +668,52 @@ function actorsToPrepare() {
     set(actor, PREPARE_PRIORITY.scene);
     npcs++;
   }
-  return actors;
+  return new Map([...actors].sort((a, b) => b[1] - a[1]));
 }
 
 async function addActorAnimations(collector) {
   let count = 0;
+  const oneShotFiles = new Set();
   for (const [actor, priority] of actorsToPrepare()) {
+    const oneShotPriority = priority === PREPARE_PRIORITY.own ? PREPARE_PRIORITY.oneShotOwn
+      : priority === PREPARE_PRIORITY.party ? PREPARE_PRIORITY.oneShotParty : null;
     for (const item of actor.items) {
       try {
-        for (const path of await persistentAnimationPaths(item)) collector.add(path, priority);
+        const { loop, oneShot } = await animationPaths(item);
+        for (const path of loop) collector.add(path, priority);
+        if (oneShotPriority !== null) {
+          for (const path of oneShot) {
+            for (const file of oneShotFilesOf(path)) {
+              if (oneShotFiles.size >= ONE_SHOT_FILE_LIMIT) break;
+              if (oneShotFiles.has(file)) continue;
+              oneShotFiles.add(file);
+              collector.add(file, oneShotPriority);
+            }
+          }
+        }
       } catch (err) {
-        log('Could not read the looping animations of', item.name, err);
+        log('Could not read the animations of', item.name, err);
       }
       // Stay out of the way of the game while going through many items.
       if (++count % 20 === 0) await new Promise(resolve => setTimeout(resolve, 0));
     }
   }
-  log(`Looked for looping animations on ${count} items for background preparation.`);
+  log(`Looked for animations on ${count} items for background preparation (${oneShotFiles.size} one-shot files).`);
+}
+
+/**
+ * The video files a one-shot path stands for, or none when it stands for too many (random colour, every distance of a
+ * ranged attack): preparing all of them would fill the browser's storage for a small gain.
+ * @param {string} path   A Sequencer database path or a file path
+ * @returns {string[]}
+ */
+export function oneShotFilesOf(path) {
+  if (typeof path !== 'string' || !path) return [];
+  if (/\.webm$/i.test(path)) return [path];
+  const database = globalThis.Sequencer?.Database;
+  if (!database?.entryExists?.(path)) return [];
+  const files = (database.getAllFileEntries(path) ?? []).filter(file => typeof file === 'string' && /\.webm$/i.test(file));
+  return files.length <= ONE_SHOT_FILES_PER_PATH ? [...new Set(files)] : [];
 }
 
 /**
@@ -684,82 +723,140 @@ async function addActorAnimations(collector) {
  * @returns {Promise<Set<string>>}
  */
 export async function persistentAnimationPaths(item) {
-  const paths = new Set();
-  if (!(item instanceof Item) || !blfx) return paths;
+  return (await animationPaths(item)).loop;
+}
+
+/**
+ * The one-shot animations this item would play (cast, projectile, impact), like persistentAnimationPaths.
+ * @param {Item} item
+ * @returns {Promise<Set<string>>}
+ */
+export async function oneShotAnimationPaths(item) {
+  return (await animationPaths(item)).oneShot;
+}
+
+/**
+ * @param {Item} item
+ * @returns {Promise<{ loop: Set<string>, oneShot: Set<string> }>}
+ */
+async function animationPaths(item) {
+  const result = { loop: new Set(), oneShot: new Set() };
+  if (!(item instanceof Item) || !blfx) return result;
   const dedupe = game.settings.get(ID, 'enabled');
   const winner = priorityFor(item) ?? (blfxFirst() ? 'blfx' : 'aa');
+  const merge = paths => {
+    paths.loop.forEach(path => result.loop.add(path));
+    paths.oneShot.forEach(path => result.oneShot.add(path));
+  };
 
   const activities = item.system.activities?.contents ?? [];
   for (const activity of activities.length ? activities : [null]) {
-    const fromBlfx = await blfxLoopPaths(item, activity);
-    const fromAA = aaLoopPaths(item, activity);
+    const fromBlfx = await blfxPaths(item, activity);
+    const fromAA = aaPaths(item, activity);
     let use = [fromBlfx, fromAA];
     if (dedupe) {
       if (winner === 'blfx') use = (await blfxWillAnimate(item, activity, [...ITEM_TRIGGERS, 'afterActiveEffects'])) ? [fromBlfx] : [fromAA];
       else use = aaMoments(item, activity).size ? [fromAA] : [fromBlfx];
     }
-    for (const list of use) list.forEach(path => paths.add(path));
+    use.forEach(merge);
   }
 
   // Effects on the item that A-A animates while they last (its effect menu, usually looping on the token).
   if (!aaOff() && !aaSetting('disableAEAnimations')) {
     for (const effect of item.effects ?? []) {
       const flags = item.flags?.[AA] ? aaFlags(item) : aaFlags(effect);
-      aaEntryLoopPaths(aaLookup(effect, null, { activeEffect: true, flags })).forEach(path => paths.add(path));
+      merge(aaEntryPaths(aaLookup(effect, null, { activeEffect: true, flags })));
     }
   }
-  return paths;
+  return result;
 }
 
 /**
- * BLFX's looping animations for this activity: ANIMATIONn with PERSISTn in the auto-recognition parameters, and
- * the looping database paths in the code of spell macros that set their animations themselves (Spirit Guardians).
- * @returns {Promise<string[]>}
+ * BLFX's animations for this activity: ANIMATIONn in the auto-recognition parameters (looping with PERSISTn), and the
+ * looping database paths in the code of spell macros that set their animations themselves (Spirit Guardians). Other
+ * paths in macro code aren't used for one-shots: shared macros list every variant they might pick (an impact for each
+ * damage type), and only one of them plays.
+ * @returns {Promise<{ loop: string[], oneShot: string[] }>}
  */
-async function blfxLoopPaths(item, activity) {
+async function blfxPaths(item, activity) {
   const X = blfx.BlfxMacroExecutor;
-  if (!item.isEmbedded) return [];
-  if (X.isDnDVersion4() && !activity) return [];
-  const paths = new Set();
-  for (const trigger of BLFX_LOOP_TRIGGERS) {
+  const loop = new Set();
+  const oneShot = new Set();
+  if (!item.isEmbedded || (X.isDnDVersion4() && !activity)) return { loop: [], oneShot: [] };
+  for (const trigger of BLFX_TRIGGERS) {
     if (!X.isAutoRecognitionEnabled(item, trigger, activity)) continue;
     const ar = await X.getAutoRecognitionAnimation({ item, activity, trigger });
     if (!(ar?.macro instanceof Function)) continue;
     const params = ar.defaultParams ?? {};
-    for (const [key, value] of Object.entries(params)) {
-      const n = key.match(/^PERSIST(\d+)$/)?.[1];
-      const animation = n && value === true ? params[`ANIMATION${n}`] : null;
-      if (typeof animation === 'string') paths.add(animation);
+    for (const [key, animation] of Object.entries(params)) {
+      const n = key.match(/^ANIMATION(\d+)$/)?.[1];
+      if (!n || typeof animation !== 'string' || !animation || isBlfxSound(animation)) continue;
+      (params[`PERSIST${n}`] === true ? loop : oneShot).add(animation);
     }
-    for (const match of String(ar.macro).matchAll(BLFX_LOOP_PATH)) paths.add(match[1]);
+    for (const match of String(ar.macro).matchAll(BLFX_PATH)) if (isLoopPath(match[1])) loop.add(match[1]);
   }
-  return [...paths];
+  for (const path of loop) oneShot.delete(path);
+  return { loop: [...loop], oneShot: [...oneShot] };
 }
 
-/** A-A's looping animations for this activity (or item), found the way A-A finds its animation. */
-function aaLoopPaths(item, activity) {
-  if (aaOff()) return [];
+/** A-A's animations for this activity (or item), found the way A-A finds its animation. */
+function aaPaths(item, activity) {
+  if (aaOff()) return { loop: [], oneShot: [] };
   const areaTypes = Object.keys(CONFIG.DND5E?.areaTargetTypes ?? {});
   const isTemplate = areaTypes.includes(activity?.target?.template?.type);
-  return aaEntryLoopPaths(aaLookup(item, activity, { isTemplate }));
+  return aaEntryPaths(aaLookup(item, activity, { isTemplate }));
 }
 
 /**
- * The looping part of an A-A menu entry or item flags: auras, and primary animations set to persist through Sequencer
- * (not as tiles, which Sequencer doesn't play).
+ * The animations of an A-A menu entry or item flags. Looping: auras, and primary animations set to persist through
+ * Sequencer. One-shot: the other primary animations, and the secondary, source and target animations. Persistent
+ * tiles are left out (Sequencer doesn't play them). Presets: "projectile to template" (Fireball) and teleportation.
  * @param {object|false} entry
- * @returns {string[]}
+ * @returns {{ loop: string[], oneShot: string[] }}
  */
-function aaEntryLoopPaths(entry) {
-  if (!entry?.primary?.video) return [];
+function aaEntryPaths(entry) {
+  const result = { loop: [], oneShot: [] };
+  if (entry?.menu === 'preset') return aaPresetPaths(entry);
+  if (!entry?.primary?.video) return result;
   const options = entry.primary.options ?? {};
   const isAura = entry.menu === 'aura' || entry.activeEffectType === 'aura';
-  const persists = options.persistent && !['overheadtile', 'groundtile'].includes(options.persistType);
-  if (!isAura && !persists) return [];
-  const { dbSection, menuType, animation, variant, color, enableCustom, customPath } = entry.primary.video;
-  if (enableCustom && customPath) return [customPath];
-  if (!dbSection || !menuType || !animation || !variant) return [];
-  const path = `autoanimations.${dbSection}.${menuType}.${animation}.${variant}`;
-  return [!color || color === 'random' ? path : `${path}.${color}`];
+  const isTile = options.persistent && ['overheadtile', 'groundtile'].includes(options.persistType);
+  const primary = aaVideoPath(entry.primary.video);
+  if (primary && !isTile) (isAura || options.persistent ? result.loop : result.oneShot).push(primary);
+  for (const part of ['secondary', 'source', 'target']) {
+    const path = entry[part]?.enable ? aaVideoPath(entry[part].video, 'static') : null;
+    if (path) result.oneShot.push(path);
+  }
+  return result;
+}
+
+/** The animations of an A-A preset, the way its sequences play them. */
+function aaPresetPaths(entry) {
+  const result = { loop: [], oneShot: [] };
+  const d = entry.data ?? {};
+  const add = (list, video, section) => {
+    const path = aaVideoPath(video, section);
+    if (path) list.push(path);
+  };
+  if (entry.presetType === 'proToTemp') {
+    if (d.projectile) add(result.oneShot, d.projectile, 'range');
+    if (d.preExplosion?.enable) add(result.oneShot, d.preExplosion, 'static');
+    if (d.explosion) add(result.oneShot, d.explosion, 'static');
+    const afterImage = d.afterImage?.enable && d.afterImage.customPath;
+    if (afterImage) (d.afterImage.options?.persistent ? result.loop : result.oneShot).push(afterImage);
+  } else if (entry.presetType === 'teleportation') {
+    for (const part of ['start', 'between', 'end']) if (d[part]?.enable) add(result.oneShot, d[part]);
+  }
+  return result;
+}
+
+/** The database path A-A plays for a video selection (or its custom file). */
+function aaVideoPath(video, section = video?.dbSection) {
+  if (!video) return null;
+  const { menuType, animation, variant, color, enableCustom, customPath } = video;
+  if (enableCustom && customPath) return customPath;
+  if (!section || !menuType || !animation || !variant) return null;
+  const path = `autoanimations.${section}.${menuType}.${animation}.${variant}`;
+  return !color || color === 'random' ? path : `${path}.${color}`;
 }
 

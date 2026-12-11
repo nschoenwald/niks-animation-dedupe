@@ -5,7 +5,7 @@
 //   node --preserve-symlinks --import ./test/register.mjs test/run.mjs
 //
 // Paths can be overridden with BLFX_DIR and AA_DIR.
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -18,7 +18,8 @@ const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'dedupe-data-'));
 fs.mkdirSync(path.join(DATA, 'modules'));
 fs.symlinkSync(BLFX_SRC, path.join(DATA, 'modules/boss-loot-assets-premium'));
 const BLFX_DIR = path.join(DATA, 'modules/boss-loot-assets-premium');
-const AA_DIR = process.env.AA_DIR ?? path.join(os.homedir(), 'Github/autoanimations');
+// A-A source: the autoanimations repo next to this one in the Github folder.
+const AA_DIR = process.env.AA_DIR ?? fileURLToPath(new URL('../../autoanimations/', import.meta.url));
 const BLFX_ENTRY = pathToFileURL(path.join(BLFX_DIR, 'scripts/bossLootFx.js')).href;
 
 /* ---------------- fake Foundry ---------------- */
@@ -411,6 +412,55 @@ for (const [name, got, want] of lineCases) {
   settings.set('niks-animation-dedupe.enabled', false);
   await check('Prevent double animations off: both modules', sg, ['blfx.spell.template.circle.spirit_guardians.1.loop.color1']);
   if (!aaHasSg) console.log('INFO  (A-A has no Spirit Guardians entry in this Global Menu, so BLFX\'s loop stays)');
+
+  for (const [k, v] of saved) settings.set(`niks-animation-dedupe.${k}`, v);
+}
+
+/* ---------------- one-shot animations for Nik's Sequencer ---------------- */
+
+{
+  const api = game.modules.get('niks-animation-dedupe').api;
+  const saved = ['priority', 'enabled', 'overrides'].map(k => [k, settings.get(`niks-animation-dedupe.${k}`)]);
+  settings.set('niks-animation-dedupe.priority', 'blfx').set('niks-animation-dedupe.enabled', true).set('niks-animation-dedupe.overrides', []);
+  const radius = (type = 'utility') => activity(type, { target: { template: { type: 'radius' } } });
+  const spell = (name, identifier, act) => item({ name, type: 'spell', system: { identifier, activities: { contents: [act] } } });
+  const isLoop = p => /\.loop(\.|$)/.test(p);
+  const check = (name, cond, got) => {
+    if (!cond) fail++;
+    console.log(`${cond ? 'PASS' : 'FAIL'}  One-shot animations: ${name}${cond ? '' : ` (got ${JSON.stringify([...got])})`}`);
+  };
+
+  const fireball = await api.oneShotAnimationPaths(spell('Fireball', 'fireball', radius('save')));
+  console.log(`INFO  One-shot animations: Fireball: ${[...fireball].join(', ') || 'nothing'}`);
+  // BLFX plays the cast swirl (".loop.") for a set time, not persistent: a one-shot for Sequencer. No sounds, no impact table.
+  check('Fireball: BLFX parameters only, no sounds or impact table', fireball.size > 0 && [...fireball].every(p => p.startsWith('blfx.spell.'))
+    && !fireball.has('blfx.spell.impact.damage.acid.1.color1') && fireball.has('blfx.spell.template.circle.explosion1.fireball1.orange'), fireball);
+  const vitality = await api.oneShotAnimationPaths(spell('Aura of Vitality', 'aura-of-vitality', radius('heal')));
+  check('Aura of Vitality: ANIMATION1 without PERSIST1, not the loop', vitality.has('blfx.spell.cast.light_flare.2.center.color1')
+    && !vitality.has('blfx.spell.template.circle.emanating.aura10.loop.vitality1.color1'), vitality);
+  const sg = await api.oneShotAnimationPaths(spell('Spirit Guardians', 'spirit-guardians', radius()));
+  check('Spirit Guardians: macro loops stay out of one-shots', ![...sg].some(isLoop), sg);
+  const loopsStillLoops = await api.persistentAnimationPaths(spell('Spirit Guardians', 'spirit-guardians', radius()));
+  check('Spirit Guardians: loops unchanged', loopsStillLoops.has('blfx.spell.template.circle.spirit_guardians.1.loop.color1'), loopsStillLoops);
+
+  settings.set('niks-animation-dedupe.priority', 'aa');
+  const radiance = await api.oneShotAnimationPaths(spell('Inner Radiance', 'inner-radiance', radius()));
+  check('A-A first: Inner Radiance template loop is not a one-shot', !radiance.has('autoanimations.templatefx.circle.detectmagic.01.yellow'), radiance);
+  const fireballAA = await api.oneShotAnimationPaths(spell('Fireball', 'fireball', radius('save')));
+  console.log(`INFO  One-shot animations: A-A first, Fireball: ${[...fireballAA].join(', ') || 'nothing'}`);
+  check('A-A first: Fireball preset (projectile and explosion)', fireballAA.has('autoanimations.range.spell.fireballbeam.01.orange')
+    && fireballAA.has('autoanimations.static.spell.fireball.explode.orange') && [...fireballAA].every(p => p.startsWith('autoanimations.')), fireballAA);
+
+  // Expanding paths to files: a path with many files (all colours, every distance) is skipped.
+  const { oneShotFilesOf } = await import('../scripts/main.js');
+  const savedSequencer = globalThis.Sequencer;
+  const db = { 'x.few': ['a/1.webm', 'a/2.webm', 'a/2.webm', 'a/x.ogg'], 'x.many': Array.from({ length: 20 }, (_, i) => `b/${i}.webm`) };
+  globalThis.Sequencer = { Database: { entryExists: p => p in db, getAllFileEntries: p => db[p] } };
+  const few = oneShotFilesOf('x.few');
+  check('path with few files: its .webm files, once', JSON.stringify(few) === '["a/1.webm","a/2.webm"]', few);
+  check('path with many files is skipped', oneShotFilesOf('x.many').length === 0, oneShotFilesOf('x.many'));
+  check('file path and unknown path', JSON.stringify(oneShotFilesOf('c/d.webm')) === '["c/d.webm"]' && oneShotFilesOf('x.none').length === 0, oneShotFilesOf('x.none'));
+  globalThis.Sequencer = savedSequencer;
 
   for (const [k, v] of saved) settings.set(`niks-animation-dedupe.${k}`, v);
 }
