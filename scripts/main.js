@@ -97,6 +97,7 @@ Hooks.once('ready', async () => {
   blfx = await loadBlfx();
   if (!blfx) return;
 
+  for (const hook of ['createSetting', 'updateSetting', 'deleteSetting']) Hooks.on(hook, onSettingChange);
   Hooks.on('AutomatedAnimations-WorkflowStart', onWorkflowStart);
   wrapBlfx(blfx.BlfxMacroExecutor);
   fixLineLength(blfx.helpers);
@@ -607,24 +608,19 @@ export function aaWillAnimateEffect(effect) {
 }
 
 /** Mirrors A-A src/system-handlers/findAnimation.js handleItem() (without ammo and PF2e variants). */
-function aaLookup(doc, activity, { isTemplate = false, activeEffect = false, flags } = {}) {
+export function aaLookup(doc, activity, { isTemplate = false, activeEffect = false, flags } = {}) {
   const name = doc.name ?? doc.label;
   const rinsedName = name ? rinse(name) : 'noitem';
   const docFlags = (flags !== undefined ? flags : aaFlags(doc)) ?? {};
   const activityFlags = activity ? aaFlags(activity) ?? {} : null;
   const autorecDisabled = !!aaSetting('disableAutoRec');
 
-  const entries = { ...(globalThis.AutomatedAnimations?.AutorecManager?.getAutorecEntries?.() ?? {}) };
-  delete entries.version;
-  if (!activeEffect) entries.aefx = [];
-  const menus = sortAndFilterMenus(entries);
-
   if (activityFlags && (activityFlags.killAnim || activityFlags.isEnabled === false)) return false;
   if (docFlags.killAnim || docFlags.isEnabled === false) return false;
 
   if (activeEffect) {
     if (docFlags.isCustomized) return docFlags;
-    return autorecDisabled ? false : singleMenuSearch(entries.aefx ?? [], rinsedName, name);
+    return autorecDisabled ? false : menuSearch(aaMenus().aefx, rinsedName, name);
   }
 
   if (activityFlags?.isCustomized) return activityFlags;
@@ -634,11 +630,11 @@ function aaLookup(doc, activity, { isTemplate = false, activeEffect = false, fla
   const overrideNames = activity?.name && !['heal', 'summon'].includes(activity.name.trim()) ? [activity.name] : [];
   let found = false;
   for (const n of [...overrideNames, name]) {
-    found = allMenuSearch(menus, rinse(n), n);
+    found = menuSearch(aaMenus().items, rinse(n), n);
     if (found) break;
   }
   if (found && isTemplate && ['range', 'melee', 'ontoken'].includes(found.menu)) {
-    found = singleMenuSearch(entries.templatefx ?? [], rinsedName, name);
+    found = menuSearch(aaMenus().templatefx, rinsedName, name);
   }
   return found;
 }
@@ -654,27 +650,51 @@ function aaFlags(doc) {
   return flags;
 }
 
-// Mirrors A-A src/autorec/search.js AAAutorecFunctions
+// Mirrors A-A src/autorec/search.js AAAutorecFunctions, except that the menus are sorted once instead of per search:
+// with a full Global Menu (1,600 entries) one sort takes about 2 ms, and the background preparation does thousands.
 const rinse = name => name?.replace(/\s+/g, '').toLowerCase();
-function sortAndFilterMenus(menus) {
-  const entries = Object.values(menus).flat().filter(e => e?.label);
-  entries.sort((a, b) => rinse(b.label).length - rinse(a.label).length);
+
+/** @typedef {{entry: object, rinsed: string, excluded: string[]}} PreparedEntry */
+/** @typedef {{exact: PreparedEntry[], best: PreparedEntry[]}} PreparedMenu  Longest label first */
+
+/** @type {{items: PreparedMenu, templatefx: PreparedMenu, aefx: PreparedMenu}|null} */
+let aaMenuCache = null;
+
+/** A-A's Global Menu, ready to search: every item menu together, and the template and effect menus alone. */
+function aaMenus() {
+  if (aaMenuCache) return aaMenuCache;
+  const entries = globalThis.AutomatedAnimations?.AutorecManager?.getAutorecEntries?.();
+  const { version, aefx, ...items } = entries ?? {};
+  const menus = { items: prepareMenu(items), templatefx: prepareMenu(items.templatefx), aefx: prepareMenu(aefx) };
+  if (entries) aaMenuCache = menus; // not while A-A isn't ready yet
+  return menus;
+}
+
+/** A-A keeps its Global Menu in the world settings "aaAutorec-<menu>". */
+function onSettingChange(setting) {
+  if (setting?.key?.startsWith(`${AA}.aaAutorec`)) aaMenuCache = null;
+}
+
+function prepareMenu(menu) {
+  const prepared = (Array.isArray(menu) ? menu : Object.values(menu ?? {}).flat())
+    .filter(entry => entry?.label)
+    .map(entry => ({
+      entry,
+      rinsed: rinse(entry.label),
+      excluded: (entry.advanced?.excludedTerms ?? []).filter(Boolean).map(rinse),
+    }))
+    .sort((a, b) => b.rinsed.length - a.rinsed.length);
   return {
-    exactMatchMenus: entries.filter(x => x.advanced?.exactMatch),
-    bestMatchMenus: entries.filter(x => !x.advanced?.exactMatch),
+    exact: prepared.filter(p => p.entry.advanced?.exactMatch),
+    best: prepared.filter(p => !p.entry.advanced?.exactMatch),
   };
 }
-function allMenuSearch(menus, rinsedName, trueName) {
+
+function menuSearch(menu, rinsedName, trueName) {
   if (!rinsedName) return false;
-  return menus.exactMatchMenus.find(x => x.label === trueName)
-    || menus.bestMatchMenus.find(x => rinsedName.includes(rinse(x.label))
-      && !x.advanced?.excludedTerms?.some(term => term && rinsedName.includes(rinse(term))))
-    || false;
-}
-function singleMenuSearch(menu, rinsedName, trueName) {
-  if (!rinsedName) return false;
-  const entries = Array.isArray(menu) ? menu : Object.values(menu).flat();
-  return allMenuSearch(sortAndFilterMenus({ menu: entries }), rinsedName, trueName);
+  const found = menu.exact.find(p => p.entry.label === trueName)
+    ?? menu.best.find(p => rinsedName.includes(p.rinsed) && !p.excluded.some(term => rinsedName.includes(term)));
+  return found?.entry ?? false;
 }
 
 /* -------------------------------------------- */
@@ -705,6 +725,17 @@ const BLFX_PATH = /['"`](blfx\.[\w-]+(?:\.[\w-]+)+)['"`]/g;
 // BLFX parameters can name sounds as well; Sequencer only makes spritesheets from videos.
 const isBlfxSound = path => path.startsWith('blfx.sound.');
 const isLoopPath = path => /\.loop(\.|$)/.test(path);
+// Longest stretch of work before the game gets a turn, in ms (a frame at 60 FPS has 16). Longer in a hidden tab, where
+// nobody sees a stutter and the browser only wakes the page about once a second.
+const SLICE = { visible: 5, hidden: 50 };
+// Longest wait for a quiet moment, in ms. Sequencer waits 15 s for the whole list.
+const IDLE_TIMEOUT = 100;
+
+/** Resolves when the browser has nothing else to do, or after IDLE_TIMEOUT. */
+const quietMoment = () => new Promise(resolve => {
+  if (!document.hidden && typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: IDLE_TIMEOUT });
+  else setTimeout(resolve, 0);
+});
 
 function collectSpritesheetFiles(collector) {
   if (!blfx) return;
@@ -737,16 +768,28 @@ function actorsToPrepare() {
 
 async function addActorAnimations(collector) {
   let count = 0;
+  // Characters share many animations. Actors come highest priority first, so the first add of a path is the one that counts.
+  const loopPaths = new Set();
+  const oneShotPaths = new Set();
   const oneShotFiles = new Set();
+  await quietMoment();
+  let sliceStart = performance.now();
   for (const [actor, priority] of actorsToPrepare()) {
     const oneShotPriority = priority === PREPARE_PRIORITY.own ? PREPARE_PRIORITY.oneShotOwn
       : priority === PREPARE_PRIORITY.party ? PREPARE_PRIORITY.oneShotParty : null;
     for (const item of actor.items) {
       try {
         const { loop, oneShot } = await animationPaths(item);
-        for (const path of loop) collector.add(path, priority);
+        for (const path of loop) {
+          if (loopPaths.has(path)) continue;
+          loopPaths.add(path);
+          collector.add(path, priority);
+        }
         if (oneShotPriority !== null) {
           for (const path of oneShot) {
+            if (oneShotFiles.size >= ONE_SHOT_FILE_LIMIT) break;
+            if (oneShotPaths.has(path)) continue;
+            oneShotPaths.add(path);
             for (const file of oneShotFilesOf(path)) {
               if (oneShotFiles.size >= ONE_SHOT_FILE_LIMIT) break;
               if (oneShotFiles.has(file)) continue;
@@ -758,8 +801,12 @@ async function addActorAnimations(collector) {
       } catch (err) {
         log('Could not read the animations of', item.name, err);
       }
-      // Stay out of the way of the game while going through many items.
-      if (++count % 20 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+      count++;
+      // Stay out of the way of the game: a few ms at a time, in quiet moments.
+      if (performance.now() - sliceStart >= (document.hidden ? SLICE.hidden : SLICE.visible)) {
+        await quietMoment();
+        sliceStart = performance.now();
+      }
     }
   }
   log(`Looked for animations on ${count} items for background preparation (${oneShotFiles.size} one-shot files).`);

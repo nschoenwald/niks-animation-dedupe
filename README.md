@@ -7,8 +7,8 @@ Use Automated Animations and Boss Loot FX together without seeing two animations
 animate the same item, effect or condition, only the module you give priority plays (Boss Loot FX by default).
 Everything it doesn't animate still gets the other module's animation, so you can keep both setups complete.
 
-- Foundry VTT 14
-- D&D 5e
+- Foundry VTT 14.371 or later
+- D&D 5e 6.1.2 or later
 - Requires [Automated Animations](https://github.com/theripper93/autoanimations) and Boss Loot FX
   (BLFX Animation Editor Premium)
 

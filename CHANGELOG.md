@@ -2,6 +2,13 @@
 
 All notable changes to Nik's Animation Dedupe are documented in this file.
 
+## [14.8.1] - 2026-12-14
+### Changed
+- **Requirements**: Foundry 14.371 and D&D 5e 6.1.2 are now the minimum versions.
+
+### Fixed
+- **Prepared animations**: Looking for the characters' animations no longer makes the game stutter for several seconds after a scene loads. The search is much faster and only works in short, quiet moments.
+
 ## [14.8.0] - 2026-12-11
 ### Added
 - **Priority by name**: A new choice, *None*, turns an animation off in both Automated Animations and Boss Loot FX. It is available for every row of *Animations both modules have*, in *Set all shown to* and the *Show* filter, and for entries under *Other names* (for example to silence a condition animation). It only works while *Prevent double animations* is on.

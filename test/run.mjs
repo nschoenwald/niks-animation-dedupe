@@ -532,6 +532,63 @@ for (const [name, got, want] of lineCases) {
   for (const [k, v] of saved) settings.set(`niks-animation-dedupe.${k}`, v);
 }
 
+/* ---------------- A-A lookup and the cost of the background preparation ---------------- */
+
+{
+  const check = (name, cond, info = '') => { if (!cond) fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  Background lookup: ${name}${info ? ` (${info})` : ''}`); };
+  const { aaLookup } = await import('../scripts/main.js');
+  const { AAAutorecFunctions: F } = await import(pathToFileURL(path.join(AA_DIR, 'src/autorec/search.js')).href);
+  const { version, aefx, ...itemMenus } = structuredClone(aaMenus);
+  const names = [...new Set(Object.values({ ...itemMenus, aefx }).flat().map(e => e?.label).filter(Boolean))].flatMap(n => [n, `Greater ${n} +1`]);
+
+  // Same result as A-A's own search, for every Global Menu label and a longer name containing it.
+  const sorted = F.sortAndFilterMenus(itemMenus);
+  const sortedEffects = F.sortAndFilterMenus({ aefx });
+  const id = e => (e ? `${e.menu}/${e.id}/${e.label}` : 'none');
+  const wrong = names.filter(name => id(aaLookup({ name }, null, { flags: null })) !== id(F.allMenuSearch(sorted, F.rinseName(name), name))
+    || id(aaLookup({ name }, null, { flags: null, activeEffect: true })) !== id(F.allMenuSearch(sortedEffects, F.rinseName(name), name)));
+  check(`same entries as A-A's own search for ${names.length} names`, names.length > 1000 && !wrong.length, wrong.slice(0, 3).join(', '));
+
+  // The menus are read once, and again after the Global Menu changed.
+  const manager = globalThis.AutomatedAnimations.AutorecManager;
+  const original = manager.getAutorecEntries;
+  let reads = 0;
+  const extra = { id: 'new', menu: 'melee', label: 'Zzyzx Test Blade', primary: {} };
+  manager.getAutorecEntries = () => { reads++; const menus = original(); menus.melee = [...menus.melee, extra]; return menus; };
+  const find = () => aaLookup({ name: 'Zzyzx Test Blade' }, null, { flags: null });
+  const before = find();
+  Hooks.callAll('updateSetting', { key: 'core.time' });
+  find();
+  const unrelated = reads;
+  Hooks.callAll('updateSetting', { key: 'autoanimations.aaAutorec-melee' });
+  const after = find();
+  find();
+  check('Global Menu kept between lookups, read again after it changed', before?.id !== 'new' && unrelated === 0 && after?.id === 'new' && reads === 1, `${reads} read`);
+  manager.getAutorecEntries = original;
+  Hooks.callAll('updateSetting', { key: 'autoanimations.aaAutorec-melee' });
+
+  // A big party: the whole list, in short slices.
+  const savedActors = game.actors;
+  const party = names.slice(0, 900).map(name => item({ name, type: 'spell', system: { identifier: name.toLowerCase().replace(/\W+/g, '-'), activities: { contents: [activity('attack'), activity('save')] } } }));
+  const hero = { hasPlayerOwner: true, items: party };
+  game.actors = [hero, { hasPlayerOwner: true, items: party }];
+  globalThis.canvas = { tokens: { placeables: [] } };
+  const added = [];
+  let work = 0, longest = 0, slices = 0, wait;
+  // Stands in for the browser: measures each stretch between two idle callbacks.
+  let start = 0;
+  const stop = () => { if (start) { const ms = performance.now() - start; work += ms; longest = Math.max(longest, ms); slices++; } };
+  globalThis.requestIdleCallback = fn => { stop(); start = 0; setTimeout(() => { start = performance.now(); fn(); }, 0); };
+  Hooks.callAll('sequencer.collectSpritesheetFiles', { add: (p, priority) => added.push([p, priority]), wait: promise => { wait = promise; } });
+  await wait;
+  stop();
+  delete globalThis.requestIdleCallback;
+  game.actors = savedActors;
+  console.log(`INFO  Background lookup: 1800 items, ${Math.round(work)} ms in ${slices} slices, longest ${Math.round(longest)} ms, ${added.length} paths`);
+  check('works in many short slices', slices > 5 && work / slices < 16, `${(work / slices).toFixed(1)} ms on average`);
+  check('each path is added once', added.length > 0 && new Set(added.map(([p]) => p)).size === added.length);
+}
+
 /* ---------------- export / import ---------------- */
 
 {
