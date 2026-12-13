@@ -536,7 +536,7 @@ for (const [name, got, want] of lineCases) {
 
 {
   const check = (name, cond, info = '') => { if (!cond) fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  Background lookup: ${name}${info ? ` (${info})` : ''}`); };
-  const { aaLookup } = await import('../scripts/main.js');
+  const { aaLookup, collectSpritesheetFiles } = await import('../scripts/main.js');
   const { AAAutorecFunctions: F } = await import(pathToFileURL(path.join(AA_DIR, 'src/autorec/search.js')).href);
   const { version, aefx, ...itemMenus } = structuredClone(aaMenus);
   const names = [...new Set(Object.values({ ...itemMenus, aefx }).flat().map(e => e?.label).filter(Boolean))].flatMap(n => [n, `Greater ${n} +1`]);
@@ -579,7 +579,8 @@ for (const [name, got, want] of lineCases) {
   let start = 0;
   const stop = () => { if (start) { const ms = performance.now() - start; work += ms; longest = Math.max(longest, ms); slices++; } };
   globalThis.requestIdleCallback = fn => { stop(); start = 0; setTimeout(() => { start = performance.now(); fn(); }, 0); };
-  Hooks.callAll('sequencer.collectSpritesheetFiles', { add: (p, priority) => added.push([p, priority]), wait: promise => { wait = promise; } });
+  check('switched off: not registered with Sequencer', !hooks['sequencer.collectSpritesheetFiles']?.length);
+  collectSpritesheetFiles({ add: (p, priority) => added.push([p, priority]), wait: promise => { wait = promise; } });
   await wait;
   stop();
   delete globalThis.requestIdleCallback;

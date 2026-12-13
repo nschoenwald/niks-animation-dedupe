@@ -49,24 +49,6 @@ whether it animates the attack or the damage roll.
 Boss Loot FX animations that Automated Animations never plays, such as on saving throws or when damage is taken,
 always play.
 
-## Prepared animations (Nik's Sequencer)
-
-With [Nik's Sequencer](https://github.com/nschoenwald/niks-sequencer), animations are prepared for the GPU in quiet
-moments (its setting *Prepare Animations in the Background*). A prepared animation plays without the computer decoding
-its video, which helps slower computers most when several effects fire at once. This module tells it which animations
-your table is likely to see, from the module that plays first for each item, most important first:
-
-1. the looping animations of your own characters' spells and features (for example the circling spirits of
-   *Spirit Guardians*, *Aura of Vitality*, auras and effect animations that stay on a token),
-2. those of the other player characters,
-3. those of the NPCs on the scene you are viewing,
-4. the one-shot animations of your own characters (casts, projectiles, explosions and impacts, such as *Fireball*),
-5. those of the other player characters.
-
-One-shot animations are limited to 60 files, and an animation with many variants (a random colour, or a ranged
-attack in every length) is left out, since each prepared file takes a few MB of the browser's storage. With the
-original Sequencer nothing changes.
-
 ## How it works
 
 The module reads both modules' own animation lists and settings while you play, so new animations and changes to

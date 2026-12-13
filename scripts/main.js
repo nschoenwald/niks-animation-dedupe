@@ -30,6 +30,10 @@ const BLFX_CONDITIONS = new Set([
   'restrained', 'paralyzed', 'petrified', 'poisoned', 'silenced', 'stunned', 'unconscious',
 ]);
 
+// Adding the characters' animations to Nik's Sequencer's background preparation is switched off for now (14.8.2), the
+// code is kept. Set to true to bring it back, together with PREPARATION_ENABLED in Sequencer's preparer.
+const BACKGROUND_PREPARATION = false;
+
 let blfx = null; // { BlfxMacroExecutor, TRIGGER_MAP, helpers, animationMap }
 
 const log = (...args) => {
@@ -101,7 +105,7 @@ Hooks.once('ready', async () => {
   Hooks.on('AutomatedAnimations-WorkflowStart', onWorkflowStart);
   wrapBlfx(blfx.BlfxMacroExecutor);
   fixLineLength(blfx.helpers);
-  Hooks.on('sequencer.collectSpritesheetFiles', collectSpritesheetFiles);
+  if (BACKGROUND_PREPARATION) Hooks.on('sequencer.collectSpritesheetFiles', collectSpritesheetFiles);
   game.modules.get(ID).api = {
     blfxWillAnimate, blfxWillAnimateEffect, aaWillAnimate, aaWillAnimateEffect, priorityFor, listDuplicates,
     persistentAnimationPaths,
@@ -707,7 +711,7 @@ function menuSearch(menu, rinsedName, trueName) {
  * when it builds its list). This adds the animations the characters' items would play, from the module that plays
  * first: looping ones (converted on first use anyway, so preparing them avoids the stall) and, for player characters,
  * one-shot ones (Sequencer only uses a spritesheet for those once it is prepared). Plain Sequencer doesn't call the
- * hook, so then nothing happens.
+ * hook, so then nothing happens. Switched off for now, see BACKGROUND_PREPARATION.
  */
 
 // Higher is prepared first. Sequencer's own list of looping files the world played before uses 0 and below.
@@ -737,7 +741,7 @@ const quietMoment = () => new Promise(resolve => {
   else setTimeout(resolve, 0);
 });
 
-function collectSpritesheetFiles(collector) {
+export function collectSpritesheetFiles(collector) {
   if (!blfx) return;
   collector.wait(addActorAnimations(collector));
 }

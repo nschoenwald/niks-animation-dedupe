@@ -2,6 +2,10 @@
 
 All notable changes to Nik's Animation Dedupe are documented in this file.
 
+## [14.8.2] - 2026-12-14
+### Changed
+- **Prepared animations**: Switched off for now. The module no longer looks for the characters' animations after a scene loads and no longer tells Nik's Sequencer which ones to prepare. Animations already prepared in your browser are still used.
+
 ## [14.8.1] - 2026-12-14
 ### Changed
 - **Requirements**: Foundry 14.371 and D&D 5e 6.1.2 are now the minimum versions.
