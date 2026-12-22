@@ -2,6 +2,25 @@
 
 All notable changes to Nik's Animation Dedupe are documented in this file.
 
+## [14.9.0] - 2026-12-22
+### Changed
+- **Requirements**: Automated Animations 7.0.22 and Boss Loot FX 3.6.2 are now the minimum versions. The module's own fix for missing line animations (such as a 60 ft *Acid Breath*) is gone, because Boss Loot FX fixed this itself in 3.6.2.
+- **Conditions**: A condition caused by an attack or spell, such as Poisoned from *Ray of Sickness*, is now only compared with other condition animations. Automated Animations can show it even when Boss Loot FX animated the attack.
+- **Priority by name**: The tooltip of *None* now says that some Boss Loot FX animations also move or resize tokens, which *None* turns off too.
+- If Boss Loot FX's animations can't be read, for example after a Boss Loot FX update, the GM now sees a warning.
+
+### Fixed
+- **No animation at all**: In several cases one module made room for an animation the other never played. Fixed for:
+  - the Boss Loot FX *Animation Editor* setting turned off,
+  - Automated Animations entries that exclude a type of item, such as *Shield* for the *Shield* spell,
+  - an effect with a different *Priority by name* choice than its spell, such as *Witch Bolt* and its *Sustained Lightning*,
+  - old Boss Loot FX template animations that no longer work in Foundry 14.
+- **Double animations**: With Automated Animations first, animations it finds by the ammunition are now recognised.
+- **Priority by name**: *Hunter's Mark*, *Bigby's Hand*, *Enlarge/Reduce* and other names with apostrophes or slashes are now listed under *Animations both modules have*, and their choices always apply. *Barkskin* and *Stoneskin* are listed there too.
+- **Priority by name**: Choices for a Global Menu entry now also apply when Automated Animations finds it by the name of an activity.
+- **Priority by name**: Pressing Enter in the search box no longer saves and closes the window.
+- Changing the priority while an effect is active no longer stops Boss Loot FX from giving a token its size or movement back when the effect ends.
+
 ## [14.8.2] - 2026-12-14
 ### Changed
 - **Prepared animations**: Switched off for now. The module no longer looks for the characters' animations after a scene loads and no longer tells Nik's Sequencer which ones to prepare. Animations already prepared in your browser are still used.

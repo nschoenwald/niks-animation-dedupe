@@ -1,5 +1,8 @@
 {
   "NAD": {
+    "Notifications": {
+      "BlfxUnreadable": "Nik's Animation Dedupe konnte die Animationen von Boss Loot FX nicht lesen, doppelte Animationen werden deshalb nicht verhindert. Suche nach einem Update dieses Moduls. Details stehen in der Browserkonsole."
+    },
     "Settings": {
       "Enabled": {
         "Name": "Doppelte Animationen verhindern",
@@ -71,7 +74,7 @@
         "Blfx": "BLFX",
         "AA": "A-A",
         "None": "Keines",
-        "NoneTooltip": "Keines der beiden Module animiert es",
+        "NoneTooltip": "Keines der beiden Module animiert es. Manche Animationen von Boss Loot FX bewegen oder vergrößern auch Token (zum Beispiel Teleports); auch das wird abgeschaltet.",
         "NoneLong": "Keines (keine Animation)"
       },
       "Type": {
@@ -114,7 +117,7 @@
         "aefx": "Active Effect"
       },
       "Free": {
-        "Hint": "Für alles, was die Liste nicht abdeckt, etwa Animationen aus dem Animation Editor auf einzelnen Items: Gib einen Namen („Hexenblitz“) oder einen Bezeichner („witch-bolt“) ein; Groß- und Kleinschreibung, Leerzeichen und Bindestriche spielen keine Rolle. Bei Effekten und Zuständen passen der Name des Effekts, sein Status („poisoned“) und das Item, von dem er stammt. Diese Einträge haben Vorrang vor der Liste.",
+        "Hint": "Für alles, was die Liste nicht abdeckt, etwa Animationen aus dem Animation Editor auf einzelnen Items: Gib einen Namen („Hexenblitz“) oder einen Bezeichner („witch-bolt“) ein; Groß- und Kleinschreibung, Leerzeichen, Bindestriche und Apostrophe spielen keine Rolle. Bei Effekten und Zuständen passen der Name des Effekts, sein Status („poisoned“) und das Item, von dem er stammt. Diese Einträge haben Vorrang vor der Liste.",
         "Match": "Name oder Bezeichner",
         "Placeholder": "Name oder Bezeichner",
         "Module": "Modul",

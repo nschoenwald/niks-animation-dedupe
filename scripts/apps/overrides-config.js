@@ -188,6 +188,8 @@ export default class OverridesConfig extends HandlebarsApplicationMixin(Applicat
       }
     });
     this.element.addEventListener('keydown', event => {
+      // Enter in the search box would submit the form: save and close the window.
+      if (event.key === 'Enter' && event.target.matches('.nad-filter')) event.preventDefault();
       if (event.key === 'Escape' && !this.element.querySelector('.nad-more-pop')?.hidden) {
         event.stopPropagation();
         this.#setMore(false);

@@ -401,36 +401,156 @@ setOverrides([]);
   }
 }
 
-/* ---------------- BLFX line length fix ---------------- */
+/* ---------------- A-A's real lookup (findAnimation.js handleItem) ---------------- */
 
-// BLFX 3.6.1 picked "width-XXft" by the line's length without checking it exists (fixLineLength works around that).
-// BLFX 3.6.2 drops the ".width-XXft" part and lets Sequencer pick; the workaround must then leave its pick alone.
-// Sequencer's getEntry finds a group path ("...acid.color1") as well as a full one.
-const assets = [
-  'blfx.spell.template.line.breath_weapon1.acid.color1.width-30ft',
-  'blfx.spell.template.line.breath_weapon1.lightning.color1.width-30ft',
-  'blfx.spell.template.line.breath_weapon1.lightning.color1.width-60ft',
-  ...[10, 20, 30, 60, 90].map(n => `blfx.spell.template.line.lightning_bolt.color1.width-${n}ft`),
-];
-globalThis.Sequencer = { Database: { getEntry: name => (assets.some(a => a === name || a.startsWith(`${name}.`)) ? { file: name } : false) } };
-const { helperData } = await import(new URL('./helperFunctions.js', BLFX_ENTRY).href);
-const blfxVersion = JSON.parse(fs.readFileSync(path.join(BLFX_DIR, 'module.json'), 'utf8')).version;
-const line = (anim, distance) => helperData.getAnimationForRayTemplate(`blfx.spell.template.line.${anim}`, { documentName: 'MeasuredTemplate', t: 'ray', distance });
-const lineCases = foundry.utils.isNewerVersion(blfxVersion, '3.6.1') ? [
-  [`BLFX ${blfxVersion}: acid breath, 60 ft line keeps BLFX's pick`, line('breath_weapon1.acid.color1.width-30ft', 60), 'breath_weapon1.acid.color1'],
-  [`BLFX ${blfxVersion}: lightning bolt keeps BLFX's pick`, line('lightning_bolt.color1.width-60ft', 100), 'lightning_bolt.color1'],
-] : [
-  ['acid breath, 60 ft line (only 30 ft exists)', line('breath_weapon1.acid.color1.width-30ft', 60), 'breath_weapon1.acid.color1.width-30ft'],
-  ['acid breath, 30 ft line', line('breath_weapon1.acid.color1.width-30ft', 30), 'breath_weapon1.acid.color1.width-30ft'],
-  ['lightning breath, 60 ft line', line('breath_weapon1.lightning.color1.width-60ft', 60), 'breath_weapon1.lightning.color1.width-60ft'],
-  ['lightning breath, 120 ft line (no 90 ft)', line('breath_weapon1.lightning.color1.width-60ft', 120), 'breath_weapon1.lightning.color1.width-60ft'],
-  ['lightning breath, 20 ft line (no 20 ft, 30 ft closest)', line('breath_weapon1.lightning.color1.width-60ft', 20), 'breath_weapon1.lightning.color1.width-30ft'],
-  ['lightning bolt, 100 ft line (BLFX pick exists)', line('lightning_bolt.color1.width-60ft', 100), 'lightning_bolt.color1.width-90ft'],
-];
-for (const [name, got, want] of lineCases) {
-  const ok = got === `blfx.spell.template.line.${want}`;
-  if (!ok) fail++;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  Line length: ${name}: ${got.replace('blfx.spell.template.line.', '')}${ok ? '' : ` (expected ${want})`}`);
+// The loader stubs findAnimation.js for the workflow tests, so load the real file here with its own search module.
+const { AAAutorecFunctions } = await import(pathToFileURL(path.join(AA_DIR, 'src/autorec/search.js')).href);
+// A-A sorts its whole Global Menu again for every lookup, which takes minutes for this many. Sorting depends only on
+// the entries, so each distinct set of menus is sorted once, by A-A's own code.
+const sortedMenus = new Map();
+class CachedAutorec extends AAAutorecFunctions {
+  static sortAndFilterMenus(menus) {
+    const entries = Object.values(menus).flat();
+    const key = `${entries.length}/${entries[0]?.id}/${entries.at(-1)?.id}`;
+    if (!sortedMenus.has(key)) sortedMenus.set(key, super.sortAndFilterMenus(menus));
+    return sortedMenus.get(key);
+  }
+}
+globalThis.__aaReal = {
+  AAAutorecFunctions: CachedAutorec,
+  AAAutorecManager: { getAutorecEntries: () => ({ ...aaMenus }) }, // handleItem only changes the outer object
+  getFlags: doc => (Number(doc?.flags?.autoanimations?.version) >= 5 ? doc.flags.autoanimations : undefined),
+  debug() {},
+};
+const findAnimationFile = path.join(DATA, 'findAnimation.real.mjs');
+fs.writeFileSync(findAnimationFile, 'const { AAAutorecFunctions, AAAutorecManager, getFlags, debug } = globalThis.__aaReal;\n'
+  + fs.readFileSync(path.join(AA_DIR, 'src/system-handlers/findAnimation.js'), 'utf8').replace(/^import .*$/gm, ''));
+const { handleItem } = await import(pathToFileURL(findAnimationFile).href);
+const { aaLookup, aaAnimation } = await import('../scripts/aa.js');
+const { ANIMATION_MAP } = await import(new URL('./animationMap.js', BLFX_ENTRY).href);
+const checkThat = (name, cond, info = '') => { if (!cond) fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? ` (${info})` : ''}`); };
+const title = key => key.split('-').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+const aaFlagged = (name, flags) => item({ name, type: 'consumable', flags: { autoanimations: { version: 5, ...flags } } });
+
+{
+  const id = e => (e ? `${e.menu}/${e.id}/${e.label}` : 'none');
+  const ammos = [null, item({ name: 'Needle', type: 'consumable' }), item({ name: 'Zzz', type: 'consumable' }),
+    aaFlagged('Needle', { isEnabled: false }), aaFlagged('Zzz', { isEnabled: true, isCustomized: true, menu: 'range', label: 'own' })];
+  const wrong = [];
+  let count = 0;
+  for (const type of ['spell', 'weapon', 'feat', 'consumable', 'equipment']) {
+    for (const key of Object.keys(ANIMATION_MAP.dnd5e[type] ?? {})) {
+      const it = item({ name: title(key), type });
+      for (const act of [activity('attack', { name: '' }), activity('attack', { name: 'Fire Bolt' })]) {
+        for (const [options, data] of [[{}, {}], [{ isTemplate: true }, { isTemplate: true }], ...ammos.slice(1).map(ammo => [{ ammo }, { ammoItem: ammo }])]) {
+          const real = await handleItem({ item: it, activity: act, overrideNames: act.name ? [act.name] : [], ...data });
+          count++;
+          if (id(aaLookup(it, act, options)) !== id(real)) wrong.push(`${key}: ${id(aaLookup(it, act, options))} / ${id(real)}`);
+        }
+      }
+    }
+  }
+  checkThat(`A-A lookup: same result as A-A's handleItem for ${count} lookups, with activity names, templates and ammunition`, count > 1000 && !wrong.length, wrong.slice(0, 3).join(', '));
+}
+
+/* ---------------- one module only steps aside for an animation that plays ---------------- */
+
+{
+  const N = 'niks-animation-dedupe.', B = 'boss-loot-assets-premium.';
+  const api = game.modules.get('niks-animation-dedupe').api;
+  const reset = priority => { settings.set(`${N}priority`, priority).set(`${N}matchMode`, 'activity').set(`${N}enabled`, true); setOverrides([]); };
+  const blfxReport = async (name, entry, args, want) => { const got = await blfxPlays(entry, args); checkThat(`${name}: BLFX ${got ? 'plays' : 'skipped'}`, got === want); };
+
+  // BLFX's Animation Editor world setting off: BLFX registers no hooks
+  reset('blfx');
+  settings.set(`${B}blfxMacroEditor`, false);
+  report('BLFX Animation Editor setting off: Longsword +1', await aaPlays(attack(longsword)), true);
+  report('BLFX Animation Editor setting off: Poisoned', await aaPlays(ae(effect({ name: 'Poisoned', statuses: ['poisoned'], parent: actor }))), true);
+  settings.set(`${B}blfxMacroEditor`, true);
+
+  // Template scripts BLFX refuses on V14
+  const templateScript = command => item({ name: 'Zzq', type: 'spell', flags: { 'boss-loot-assets-premium': { tpl: { command, eventType: 'After Template Create' } } } });
+  const tpl = activity('save', { id: 'tpl' });
+  report('Outdated BLFX template script', await aaPlays(template(templateScript('const elevation = templateDocument.elevation ?? 0;'), tpl)), true);
+  report('Current BLFX template script', await aaPlays(template(templateScript('console.log(1)'), tpl)), false);
+
+  // Excluded type: A-A finds melee "Shield" for the spell, but that entry excludes spells
+  reset('aa');
+  const shield = item({ name: 'Shield', type: 'spell', system: { identifier: 'shield' } });
+  const cast = activity('utility', { name: '' });
+  checkThat('Excluded type: A-A finds an entry for the Shield spell but doesn\'t play it', aaLookup(shield, cast) && !aaAnimation(shield, cast));
+  await blfxReport('A-A first: Shield spell (A-A entry excludes spells)', 'callMacro', { item: shield, activity: cast, trigger: 'afterItemUse' }, true);
+
+  // Ammunition
+  const needle = item({ id: 'needle', name: 'Needle', type: 'consumable' });
+  const shooter = new Actor({ id: 'a2', items: { getName: () => null, get: id => (id === 'needle' ? needle : null) } });
+  const gun = new Item({ name: 'Qwxyz', type: 'weapon', system: { source: {}, type: { baseItem: 'longbow' } }, parent: shooter });
+  const shot = options => ({ item: gun, activity: atk(), roll: { options }, trigger: 'afterAttack' });
+  await blfxReport('A-A first: weapon A-A has nothing for, ammunition it animates', 'callMacro', shot({ ammunition: 'needle' }), false);
+  await blfxReport('A-A first: same weapon without ammunition', 'callMacro', shot({}), true);
+  needle.system.properties = new Set(['ret']);
+  await blfxReport('A-A first: returning ammunition (A-A isn\'t told about it)', 'callMacro', shot({ ammunition: 'needle' }), true);
+
+  // An effect with another priority than its item: exactly one of attack and beam is left, never neither
+  const beam = effect({ name: 'Sustained Lightning', uuid: 'ae.beam', _source: { origin: 'Item.witchBolt' } });
+  const beamArgs = { item: witchBolt, activity: wbAttack, effect: beam, trigger: 'afterActiveEffects' };
+  for (const choice of ['aa', 'none']) {
+    reset('blfx');
+    setOverrides([{ match: 'Sustained Lightning', priority: choice }]);
+    report(`Effect set to ${choice}, BLFX first: Witch Bolt attack`, await aaPlays(attack(witchBolt, wbAttack)), true);
+    await blfxReport(`Effect set to ${choice}, BLFX first: Witch Bolt beam`, 'callMacro', beamArgs, false);
+  }
+  reset('blfx');
+  report('Effect on Default, BLFX first: Witch Bolt attack', await aaPlays(attack(witchBolt, wbAttack)), false);
+  await blfxReport('Effect on Default, BLFX first: Witch Bolt beam', 'callMacro', beamArgs, true);
+
+  // Conditions caused by an item are compared with conditions only
+  const rosAct = activity('attack', { id: 'ros', name: '', damage: { parts: [{}] }, effects: [{ effect: { name: 'Poisoned', statuses: ['poisoned'] } }] });
+  uuids.set('Item.ros', item({ name: 'Ray of Sickness', type: 'spell', system: { identifier: 'ray-of-sickness', activities: { contents: [rosAct] } } }));
+  report('Poisoned caused by Ray of Sickness', await aaPlays(ae(effect({ name: 'Poisoned', statuses: ['poisoned'], parent: actor, _source: { origin: 'Item.ros' } }))), true);
+  report('Ray of Sickness attack', await aaPlays(attack(uuids.get('Item.ros'), rosAct)), false);
+  const holdAct = activity('save', { id: 'hold', name: '', effects: [{ effect: { name: 'Hold Person', statuses: ['paralyzed'] } }] });
+  uuids.set('Item.hold', item({ name: 'Hold Person', type: 'spell', system: { identifier: 'hold-person', activities: { contents: [holdAct] } } }));
+  const holdPlays = await api.blfxWillAnimate(uuids.get('Item.hold'), holdAct, ['afterItemUse', 'postUseActivity', 'afterActiveEffects', 'afterDamage']);
+  report('Hold Person effect (named like its spell, with a condition status) belongs to the spell', await aaPlays(ae(effect({ name: 'Hold Person', statuses: ['paralyzed'], parent: actor, _source: { origin: 'Item.hold' } }))), !holdPlays);
+
+  // Names with apostrophes and slashes, and items whose identifier BLFX doesn't know
+  setOverrides([{ match: 'melfs-acid-arrow', priority: 'none' }, { match: 'Enlarge/Reduce', priority: 'none' }]);
+  checkThat('Names: list row melfs-acid-arrow matches Melf\'s Acid Arrow', api.priorityFor(item({ name: 'Melf\'s Acid Arrow', type: 'spell', system: { identifier: 'my-own' } })) === 'none');
+  checkThat('Names: Enlarge/Reduce matches the identifier enlarge-reduce', api.priorityFor(item({ name: 'Vergrößern', type: 'spell', system: { identifier: 'enlarge-reduce' } })) === 'none');
+  setOverrides([{ match: 'fireball', priority: 'none' }]);
+  checkThat('Names: BLFX\'s own key is matched ("Fireball!" is fireball for BLFX)', api.priorityFor(item({ name: 'Fireball!', type: 'spell', system: { identifier: 'my-own' } })) === 'none');
+  const rows = new Map(api.listDuplicates().map(r => [r.key, r]));
+  const wanted = { 'hunters-mark': 'Hunter\'s Mark', 'dragons-breath': 'Dragon\'s Breath', 'bigbys-hand': 'Bigby\'s Hand', 'blindness-deafness': 'Blindness/Deafness', 'enlarge-reduce': 'Enlarge/Reduce', barkskin: 'Barkskin', stoneskin: 'Stoneskin' };
+  const missing = Object.entries(wanted).filter(([key, name]) => rows.get(key)?.name !== name).map(([key]) => key);
+  checkThat('Duplicate list: names with apostrophes or slashes and effect-only entries are listed for both modules', !missing.length, missing.join(', '));
+
+  // "aa:" entry A-A finds by the activity's name
+  const staff = item({ name: 'Qwxyz Staff', type: 'equipment' });
+  const bolt = activity('attack', { name: 'Fire Bolt', damage: { parts: [{}] } });
+  setOverrides([{ match: `aa:${aaLookup(staff, bolt).label}`, priority: 'none' }]);
+  report('A-A entry set to None, found by the activity\'s name', await aaPlays(attack(staff, bolt)), false);
+  report('A-A entry set to None, another activity of the item', await aaPlays(attack(staff, activity('attack', { name: 'Qwxyz' }))), true);
+
+  // The end of an effect follows its start
+  reset('blfx');
+  const grow = effect({ name: 'Qwxyz Growth', uuid: 'ae.grow' });
+  const growArgs = trigger => ({ item: longsword, activity: atk(), effect: grow, trigger });
+  await blfxReport('Effect start, BLFX first', 'callMacro', growArgs('afterActiveEffects'), true);
+  settings.set(`${N}priority`, 'aa');
+  await blfxReport('Effect end after switching to A-A first', 'callMacro', growArgs('deleteActiveEffects'), true);
+  await blfxReport('Effect start, A-A first', 'callMacro', growArgs('afterActiveEffects'), false);
+  settings.set(`${N}priority`, 'blfx');
+  await blfxReport('Effect end after switching to BLFX first', 'callMacro', growArgs('deleteActiveEffects'), false);
+  settings.set(`${N}priority`, 'aa');
+  grow.flags = { 'boss-loot-assets-premium': { blfxCustom: { scale: 1 } } };
+  await blfxReport('Effect end after a reload, BLFX had changed the token', 'callMacro', growArgs('deleteActiveEffects'), true);
+  const poisoned = effect({ name: 'Poisoned', uuid: 'ae.poisoned', statuses: ['poisoned'], parent: actor });
+  report('A-A effect start, A-A first', await aaPlays({ ...ae(poisoned), tieToDocuments: true }), true);
+  settings.set(`${N}priority`, 'blfx');
+  report('A-A effect end after switching to BLFX first', await aaPlays(ae(poisoned)), true);
+  report('A-A effect start, BLFX first', await aaPlays({ ...ae(poisoned), tieToDocuments: true }), false);
+  reset('blfx');
 }
 
 /* ---------------- looping animations for Nik's Sequencer ---------------- */
@@ -519,7 +639,7 @@ for (const [name, got, want] of lineCases) {
     && fireballAA.has('autoanimations.static.spell.fireball.explode.orange') && [...fireballAA].every(p => p.startsWith('autoanimations.')), fireballAA);
 
   // Expanding paths to files: a path with many files (all colours, every distance) is skipped.
-  const { oneShotFilesOf } = await import('../scripts/main.js');
+  const { oneShotFilesOf } = await import('../scripts/background-preparation.js');
   const savedSequencer = globalThis.Sequencer;
   const db = { 'x.few': ['a/1.webm', 'a/2.webm', 'a/2.webm', 'a/x.ogg'], 'x.many': Array.from({ length: 20 }, (_, i) => `b/${i}.webm`) };
   globalThis.Sequencer = { Database: { entryExists: p => p in db, getAllFileEntries: p => db[p] } };
@@ -536,7 +656,8 @@ for (const [name, got, want] of lineCases) {
 
 {
   const check = (name, cond, info = '') => { if (!cond) fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  Background lookup: ${name}${info ? ` (${info})` : ''}`); };
-  const { aaLookup, collectSpritesheetFiles } = await import('../scripts/main.js');
+  const { aaLookup } = await import('../scripts/aa.js');
+  const { collectSpritesheetFiles } = await import('../scripts/background-preparation.js');
   const { AAAutorecFunctions: F } = await import(pathToFileURL(path.join(AA_DIR, 'src/autorec/search.js')).href);
   const { version, aefx, ...itemMenus } = structuredClone(aaMenus);
   const names = [...new Set(Object.values({ ...itemMenus, aefx }).flat().map(e => e?.label).filter(Boolean))].flatMap(n => [n, `Greater ${n} +1`]);

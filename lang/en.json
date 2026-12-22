@@ -1,5 +1,8 @@
 {
   "NAD": {
+    "Notifications": {
+      "BlfxUnreadable": "Nik's Animation Dedupe could not read Boss Loot FX's animations, so double animations are not prevented. Look for an update of this module. Details are in the browser console."
+    },
     "Settings": {
       "Enabled": {
         "Name": "Prevent double animations",
@@ -71,7 +74,7 @@
         "Blfx": "BLFX",
         "AA": "A-A",
         "None": "None",
-        "NoneTooltip": "Neither module animates it",
+        "NoneTooltip": "Neither module animates it. Some Boss Loot FX animations also move or resize tokens (teleports, for example); that is turned off too.",
         "NoneLong": "None (no animation)"
       },
       "Type": {
@@ -114,7 +117,7 @@
         "aefx": "Active effect"
       },
       "Free": {
-        "Hint": "For anything the list doesn't cover, such as Animation Editor animations on single items: enter a name (\"Witch Bolt\") or an identifier (\"witch-bolt\"); case, spaces and hyphens don't matter. For effects and conditions, the effect's name, its status (\"poisoned\") or the item it comes from all match. These entries win over the list.",
+        "Hint": "For anything the list doesn't cover, such as Animation Editor animations on single items: enter a name (\"Witch Bolt\") or an identifier (\"witch-bolt\"); case, spaces, hyphens and apostrophes don't matter. For effects and conditions, the effect's name, its status (\"poisoned\") or the item it comes from all match. These entries win over the list.",
         "Match": "Name or identifier",
         "Placeholder": "Name or identifier",
         "Module": "Module",

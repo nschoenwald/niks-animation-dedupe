@@ -7,7 +7,7 @@
   "download": "https://github.com/nschoenwald/niks-animation-dedupe/releases/latest/download/module.zip",
   "bugs": "https://github.com/nschoenwald/niks-animation-dedupe/issues",
   "changelog": "https://github.com/nschoenwald/niks-animation-dedupe/blob/main/CHANGELOG.md",
-  "version": "14.8.2",
+  "version": "14.9.0",
   "compatibility": {
     "minimum": "14.371",
     "verified": "14.371",
@@ -49,11 +49,17 @@
     "requires": [
       {
         "id": "autoanimations",
-        "type": "module"
+        "type": "module",
+        "compatibility": {
+          "minimum": "7.0.22"
+        }
       },
       {
         "id": "boss-loot-assets-premium",
-        "type": "module"
+        "type": "module",
+        "compatibility": {
+          "minimum": "3.6.2"
+        }
       }
     ]
   },
